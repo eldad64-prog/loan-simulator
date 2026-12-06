@@ -91,6 +91,16 @@ h1,h2,.num,.big,.disp{font-family:var(--display);font-weight:400}
 .btn{padding:12px 10px;border-radius:12px;font-weight:700;text-align:center;font-size:15px}
 .btn.pri{background:var(--jade);color:var(--on-dark)} .btn.sec2{background:var(--surface);border:1.5px solid var(--line)} .btn.dark{background:var(--ink);color:var(--on-dark)} .btn.danger{background:var(--red-soft);color:var(--red)}
 .btn.full{display:block;width:100%}
+.btn.duebtn{margin-top:10px}
+.duerow{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;font:inherit;color:var(--ink);text-align:right;cursor:pointer}
+.duerow:first-child{border-top:0}
+.duerow .dd{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--bg);font-size:18px}
+.duerow .dn{flex:1;min-width:0}.duerow .dn b{display:block}.duerow .dn small{display:block;font-size:12.5px;color:var(--muted)}
+.duerow .tag{flex:none}
+.pinfos{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.pinfo{background:var(--surface);border:1.5px solid var(--line);border-radius:99px;padding:5px 11px;font-size:13.5px;color:var(--ink);text-decoration:none}
+a.pinfo{color:var(--jade);font-weight:700}
+.dueempty{font-size:13.5px;color:var(--muted);padding:8px 0}
 .plan{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
 .plan>b{font-size:15px;display:block;margin-bottom:6px}
 .step{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
@@ -313,6 +323,10 @@ details.qa[open] summary::after{content:"−"}
 .send span{font-size:13px;opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .send.wa{background:#1F8F55;color:#fff}
 .send.ml{background:var(--blue);color:#fff}
+.card.remind{background:var(--gold-soft);border:1.5px solid var(--gold);margin-bottom:12px}
+.card.remind>b{display:block;font-size:16px;color:var(--gold-ink)}.card.remind>span{display:block;font-size:13.5px;color:var(--gold-ink);margin:2px 0 8px}
+.rrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(122,80,0,.18)}
+.rrow b{display:block}.rrow small{display:block;font-size:12.5px;color:var(--muted)}.rrow .btn{flex:none;padding:9px 12px;font-size:14px}
 .sentq{background:var(--gold-soft);border-radius:14px;padding:12px;margin-top:10px}
 .sentq b{display:block;margin-bottom:8px;color:var(--gold-ink)}
 .msgbox{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;margin-bottom:10px;word-break:break-word;direction:ltr;text-align:left}
@@ -526,6 +540,7 @@ function renderHome(){
      '<div class="split"><div><span>עמלה החודש</span><b class="num">'+money(T.fee)+'</b></div><div><span>לך החודש</span><b class="num">'+money(T.me)+'</b></div><div><span>לסוכנים</span><b class="num">'+money(T.ag)+'</b></div></div></div>';
   h+='<div class="trio white" style="margin-bottom:12px"><div><span>התקבל החודש</span><b class="num" style="color:var(--jade)">'+money(T.recv)+'</b></div><div><span>עוד צפוי החודש</span><b class="num">'+money(Math.max(0,T.me-T.recv-T.wv))+'</b></div><div><span>חוב מחודשים קודמים</span><b class="num" style="color:'+(T.arrears>0.5?'var(--red)':'var(--ink)')+'">'+money(T.arrears)+'</b></div></div>';
   if(T.late)h+='<div class="alert">⚠ '+T.late+(T.late===1?' אדם חייב':' אנשים חייבים')+' תשלום מחודשים קודמים</div>';
+  h+=dueBoard();
   h+='<div class="sec">לפי אדם</div>';
   list.forEach(function(x){var p=x.p,t=x.t;
     h+='<button class="pc" onclick="go(\'p\',\''+p.id+'\')"><div class="hd"><div class="av">'+esc(letter(p.name))+'</div><div class="nm"><b>'+esc(p.name)+'</b><span class="tag n">'+(t.n===1?'הלוואה אחת':t.n+' הלוואות')+'</span>'+statusTag(t)+'</div><span class="chev">‹</span></div>'+
@@ -534,6 +549,26 @@ function renderHome(){
   });
   h+='<button class="btn pri full" style="margin-top:6px" onclick="openLoanSheet()">+ הלוואה חדשה</button>';
   $('view').innerHTML=h;
+}
+
+/* Repayment calendar: every monthly-pay loan with a due day, sorted by day, so dates don't get mixed up. */
+function dueBoard(){
+  var today=new Date().getDate(),rows=[],noDate=0;
+  D.loans.forEach(function(l){if(l.closed||l.free)return;var c=calcLoan(l);if(c.per.mode!=='pay')return;
+    if(!l.payDay){noDate++;return}
+    var p=D.people.find(function(x){return x.id===l.personId})||{name:'?'};
+    var paid=c.cur.recv+(c.cur.wv||0)>=c.cur.me-0.5;
+    rows.push({d:+l.payDay,p:p,l:l,me:c.cur.me,paid:paid})});
+  if(!rows.length&&!noDate)return '';
+  rows.sort(function(a,b){return a.d-b.d});
+  var h='<div class="sec">לוח החזרים החודש</div><div class="card">';
+  if(!rows.length)h+='<div class="dueempty">עוד לא נקבעו מועדים. בכרטיס של כל הלוואה יש כפתור "📅 קבע מועד תשלום".</div>';
+  rows.forEach(function(r){
+    var st=r.paid?'<span class="tag ok">התקבל</span>':r.d<today?'<span class="tag late">באיחור</span>':r.d===today?'<span class="tag due">היום</span>':'<span class="tag n">בעוד '+(r.d-today)+' ימים</span>';
+    h+='<button class="duerow" onclick="go(\'p\',\''+r.p.id+'\')"><b class="dd">'+r.d+'</b><div class="dn"><b>'+esc(r.p.name)+'</b><small>הלוואה '+money(calcLoan(r.l).principal)+' · לך '+money(r.me)+'</small></div>'+st+'</button>';
+  });
+  if(noDate)h+='<div class="dueempty">'+(noDate===1?'הלוואה אחת':noDate+' הלוואות')+' בתשלום חודשי עוד בלי מועד.</div>';
+  return h+'</div>';
 }
 
 /* ================= person ================= */
@@ -546,7 +581,10 @@ function renderPerson(pid){
   var p=person(pid),t=personStats(pid),ls=loansOf(pid);
   var h='<button class="back" onclick="go(\'home\')">→ חזרה</button>';
   h+='<div class="top"><div><small>כרטיס אדם</small><h1>'+esc(p.name)+'</h1></div>'+statusTag(t)+'</div>';
+  var info=[];if(p.phone)info.push('<a class="pinfo" href="https://wa.me/'+waNum(p.phone)+'" target="_blank" rel="noopener" dir="ltr">'+esc(p.phone)+'</a>');if(p.addr)info.push('<span class="pinfo">'+esc(p.addr)+'</span>');
+  if(info.length)h+='<div class="pinfos">'+info.join('')+'</div>';
   if(p.note)h+='<p class="ex" style="text-align:right;margin:-6px 0 12px">'+esc(p.note)+'</p>';
+  h+='<button class="btn sec2 full" style="margin-bottom:10px" onclick="openPerson(\''+pid+'\')">✏️ עדכון פרטים של '+esc(p.name)+'</button>';
   if(ls.some(function(l){return !l.free}))h+='<button class="btn sec2 full" style="margin-bottom:12px" onclick="showAgent(\''+pid+'\')">הצג ל'+esc(p.name)+' את התיק שלו (מסך בתאית)</button>';
   if(t.n===1){}
   else if(t.n&&t.acc===t.n)h+='<div class="trio white" style="margin-bottom:10px;grid-template-columns:1fr 1fr"><div><span>קרן בחוץ</span><b>'+money(t.principal)+'</b></div><div><span>נוסף לקרן בחודש</span><b style="color:var(--blue)">'+money(t.fee)+'</b></div></div>';
@@ -577,8 +615,10 @@ function renderPerson(pid){
        (per.mode==='acc'?'<div class="plain">'+plainText(l,esc(p.name),c)+'</div>':'')+
        (l.clientRef?'<div class="cli">לקוח רשום, מידע עזר: '+esc(l.clientRef)+'</div>':'')+
        planHtml(l)+
+       (per.mode==='pay'?'<button class="btn sec2 full duebtn" onclick="openDue(\''+l.id+'\')">📅 '+(l.payDay?'מועד תשלום: '+l.payDay+' לכל חודש':'קבע מועד תשלום')+'</button>':'')+
        '<div class="acts"><button class="btn pri" onclick="openPay(\''+l.id+'\')">רשום תשלום</button><button class="btn dark" onclick="openPlan(\''+l.id+'\')">שנה הסדר</button></div>'+
-       '<button class="more-link" onclick="openLoanSheet(\''+l.id+'\')">עריכת הלוואה, העברה לאדם אחר או סגירה ‹</button></div>';
+       '<button class="btn sec2 full duebtn" onclick="openLoanSheet(\''+l.id+'\')">✏️ עדכון פרטי ההלוואה</button>'+
+       '<button class="more-link" onclick="openLoanSheet(\''+l.id+'\')">העברה לאדם אחר או סגירה ‹</button></div>';
   });
   // monthly table for the person
   var months={};ls.forEach(function(l){calcLoan(l).rows.forEach(function(r){var x=months[r.m]||(months[r.m]={me:0,recv:0,wv:0,acc:0});x.me+=r.me;x.recv+=r.recv;x.wv+=r.wv||0;if(r.mode==='acc')x.acc+=r.fee})});
@@ -733,23 +773,24 @@ function optVal(id){var b=$(id).querySelector('.on');return b?b.dataset.v:null}
 /* loan add / edit */
 function openLoanSheet(lid,pid){
   var l=lid?D.loans.find(function(x){return x.id===lid}):null,per=l?l.periods[0]:{mode:'pay',rate:20,share:25};
-  var h='<h2>'+(l?'עריכת הלוואה':'הלוואה חדשה')+'</h2><div class="sub">'+(l?'שינוי אחוזים מחודש מסוים עושים ב"שנה הסדר". כאן מתקנים פרטים שנרשמו לא נכון.':'כסף שנתת לאדם, והתנאים שסיכמתם.')+'</div><div class="err" id="fErr"></div>';
+  var h='<h2>'+(l?'עריכת הלוואה':'הלוואה חדשה')+'</h2><div class="sub">'+(l?'כאן מתקנים כל פרט שנרשם לא נכון: סכום, חודש, אחוזים, מועד תשלום ותקופה.':'כסף שנתת לאדם, והתנאים שסיכמתם.')+'</div><div class="err" id="fErr"></div>';
   h+='<div class="fl"><label for="fP">למי</label><select id="fP" onchange="$(\'fNewWrap\').hidden=this.value!==\'__new\'"><option value="__new">+ אדם חדש</option>'+peopleOptions(l?l.personId:pid)+'</select></div>';
   h+='<div class="fl" id="fNewWrap"'+((l||pid||D.people.length)?' hidden':'')+'><label for="fNew">שם האדם החדש</label><input id="fNew" autocomplete="off"></div>';
   h+='<div class="two"><div class="fl"><label for="fAmt">קרן (฿)</label><input id="fAmt" inputmode="decimal" value="'+(l?l.principal:'')+'" oninput="loanPrev()"></div><div class="fl"><label for="fStart">מחודש</label><select id="fStart">'+monthOptions(l?l.start:NOW,addM(NOW,-24),30)+'</select></div></div>';
-  if(!l){
-    h+='<div class="fl"><label>מה קורה עם העמלה</label><div class="opts" id="fMode"><button data-v="pay" class="on" onclick="pickOpt(this);loanPrev()">תשלום כל חודש<small>הקרן נשארת</small></button><button data-v="acc" onclick="pickOpt(this);loanPrev()">צבירה<small>כל העמלה נוספת לקרן</small></button></div></div>';
-    h+='<div class="two"><div class="fl"><label for="fRate">אחוז לחודש</label><input id="fRate" inputmode="decimal" value="'+per.rate+'" oninput="loanPrev()"></div><div class="fl"><label for="fShare">חלק הסוכן %</label><input id="fShare" inputmode="decimal" value="'+per.share+'" oninput="loanPrev()"></div></div>';
-  }
+  if(l)h+='<div class="sub" style="margin:4px 0 6px">'+(l.periods.length>1?'התנאים כאן הם התנאים מתחילת ההלוואה, לתיקון טעות. שינוי מחודש מסוים עושים ב"שנה הסדר".':'תיקון טעות בתנאים מתקן את ההלוואה מההתחלה.')+'</div>';
+  h+='<div class="fl"><label>מה קורה עם העמלה</label><div class="opts" id="fMode"><button data-v="pay"'+(per.mode!=='acc'?' class="on"':'')+' onclick="pickOpt(this);loanPrev()">תשלום כל חודש<small>הקרן נשארת</small></button><button data-v="acc"'+(per.mode==='acc'?' class="on"':'')+' onclick="pickOpt(this);loanPrev()">צבירה<small>כל העמלה נוספת לקרן</small></button></div></div>';
+  h+='<div class="two"><div class="fl"><label for="fRate">אחוז לחודש</label><input id="fRate" inputmode="decimal" value="'+per.rate+'" oninput="loanPrev()"></div><div class="fl"><label for="fShare">חלק הסוכן %</label><input id="fShare" inputmode="decimal" value="'+per.share+'" oninput="loanPrev()"></div></div>';
+  var dopt='<option value="">לא נקבע</option>';for(var dd=1;dd<=31;dd++)dopt+='<option value="'+dd+'"'+(l&&+l.payDay===dd?' selected':'')+'>'+dd+' לחודש</option>';
+  h+='<div class="fl"><label for="fDueE">מועד תשלום בחודש</label><select id="fDueE">'+dopt+'</select></div>';
   h+='<div class="two"><div class="fl"><label for="fTerm">תקופה (חודשים)</label><input id="fTerm" inputmode="numeric" value="'+(l&&l.term?l.term:'')+'"></div><div class="fl"><label for="fRef">לקוח רשום (לא חובה)</label><input id="fRef" value="'+esc(l?l.clientRef:'')+'"></div></div>';
   h+='<div class="fl"><label for="fNote">הערה</label><input id="fNote" value="'+esc(l?l.note:'')+'"></div>';
-  if(!l)h+='<div class="prev" id="fPrev"></div>';
+  h+='<div class="prev" id="fPrev"></div>';
   h+='<button class="btn pri full" onclick="saveLoan('+(l?'\''+l.id+'\'':'null')+')">'+(l?'שמור שינויים':'צור הלוואה')+'</button>';
   if(l)h+='<div class="acts"><button class="btn sec2" onclick="closeLoan(\''+l.id+'\')">סגירת הלוואה (שולמה)</button><button class="btn danger" onclick="askDelLoan(\''+l.id+'\')">מחיקה</button></div>';
   openSheet(h);
   $('fP').value=l?l.personId:(pid||'__new');
   $('fNewWrap').hidden=$('fP').value!=='__new';
-  if(!l)loanPrev();
+  loanPrev();
 }
 function shareVis(mode){var f=$('fShare');if(f)f.closest('.fl').style.visibility=mode==='acc'?'hidden':''}
 function loanPrev(){var el=$('fPrev');if(!el)return;var a=num($('fAmt').value),r=num($('fRate').value),s=num($('fShare').value),mode=optVal('fMode');shareVis(mode);
@@ -759,12 +800,30 @@ function saveLoan(lid){
   var err=$('fErr'),pid=$('fP').value,a=num($('fAmt').value);
   if(pid==='__new'){var nm=($('fNew').value||'').trim();if(!nm){err.textContent='חסר שם לאדם החדש.';return}var np={id:uid(),name:nm};D.people.push(np);pid=np.id}
   if(!(a>0)){err.textContent='הקרן צריכה להיות מספר גדול מ-0.';return}
-  var term=num($('fTerm').value);
-  if(lid){var l=D.loans.find(function(x){return x.id===lid});l.personId=pid;l.principal=a;l.start=$('fStart').value;l.term=term>0?term:null;l.clientRef=$('fRef').value.trim();l.note=$('fNote').value.trim();
+  var term=num($('fTerm').value),due=+$('fDueE').value;
+  var r=num($('fRate').value),s=num($('fShare').value);if(!(r>=0)||!(s>=0)||s>100){err.textContent='בדוק את האחוזים.';return}
+  if(lid){var l=D.loans.find(function(x){return x.id===lid});l.personId=pid;
+    var p0=l.periods.slice().sort(function(x,y){return x.from<y.from?-1:1})[0];p0.mode=optVal('fMode');p0.rate=r;p0.share=s;
+    if(due)l.payDay=due;else delete l.payDay;l.principal=a;l.start=$('fStart').value;l.term=term>0?term:null;l.clientRef=$('fRef').value.trim();l.note=$('fNote').value.trim();
     if(l.periods[0].from>l.start)l.periods[0].from=l.start; l.periods.sort(function(x,y){return x.from<y.from?-1:1}); l.periods[0].from=l.start;}
-  else{var r=num($('fRate').value),s=num($('fShare').value);if(!(r>=0)||!(s>=0)||s>100){err.textContent='בדוק את האחוזים.';return}
-    D.loans.push({id:uid(),personId:pid,principal:a,start:$('fStart').value,term:term>0?term:null,clientRef:$('fRef').value.trim(),note:$('fNote').value.trim(),periods:[{from:$('fStart').value,mode:optVal('fMode'),rate:r,share:s}],payments:[]});}
+  else{var nl={id:uid(),personId:pid,principal:a,start:$('fStart').value,term:term>0?term:null,clientRef:$('fRef').value.trim(),note:$('fNote').value.trim(),periods:[{from:$('fStart').value,mode:optVal('fMode'),rate:r,share:s}],payments:[]};if(due)nl.payDay=due;D.loans.push(nl);}
   closeSheet();save(true);toast(lid?'נשמר':'ההלוואה נוצרה');go('p',pid);
+}
+/* Monthly payment due day (1-31) for loans that pay every month. */
+function openDue(lid){
+  var l=D.loans.find(function(x){return x.id===lid});if(!l)return;
+  var opts='<option value="">בחר יום</option>';for(var d=1;d<=31;d++)opts+='<option value="'+d+'"'+(+l.payDay===d?' selected':'')+'>'+d+' לחודש</option>';
+  openSheet('<h2>מועד תשלום</h2><div class="sub">באיזה יום בחודש התשלום על ההלוואה הזאת צריך להגיע.</div>'+
+    '<div class="fl"><label for="fDue">יום בחודש</label><select id="fDue">'+opts+'</select></div>'+
+    '<button class="btn pri full" onclick="saveDue(\''+lid+'\')">שמור</button>'+
+    (l.payDay?'<div class="acts" style="grid-template-columns:1fr"><button class="btn sec2" onclick="saveDue(\''+lid+'\',true)">הסר מועד</button></div>':''));
+}
+function saveDue(lid,clear){
+  var l=D.loans.find(function(x){return x.id===lid});if(!l)return;
+  var v=clear?0:+$('fDue').value;
+  if(!clear&&!(v>=1&&v<=31)){toast('בחר יום');return}
+  if(v)l.payDay=v;else delete l.payDay;
+  closeSheet();save(true);toast(v?'נשמר: '+v+' לכל חודש':'המועד הוסר');render();
 }
 function closeLoan(lid){var l=D.loans.find(function(x){return x.id===lid});l.closed=new Date().toISOString().slice(0,10);closeSheet();save(true);toast('ההלוואה נסגרה');render()}
 function askDelLoan(lid){openSheet('<h2>למחוק את ההלוואה?</h2><div class="sub">ההלוואה וכל התשלומים שלה יימחקו מהאפליקציה החדשה. האפליקציה הישנה לא מושפעת. אם ההלוואה פשוט שולמה, עדיף "סגירת הלוואה".</div><div class="acts"><button class="btn danger" onclick="delLoan(\''+lid+'\')">כן, למחוק</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>')}
@@ -811,10 +870,13 @@ function delPay(lid,pid){openSheet('<h2>למחוק את התשלום?</h2><div c
 
 /* person edit */
 function openPerson(pid){var p=person(pid);
-  openSheet('<h2>פרטי אדם</h2><div class="err" id="fErr"></div><div class="fl"><label for="fName">שם</label><input id="fName" value="'+esc(p.name)+'"></div><div class="fl"><label for="fNote">הערה</label><input id="fNote" value="'+esc(p.note)+'"></div>'+
+  openSheet('<h2>פרטי אדם</h2><div class="err" id="fErr"></div><div class="fl"><label for="fName">שם</label><input id="fName" value="'+esc(p.name)+'"></div>'+
+    '<div class="fl"><label for="fPhone">טלפון / וואטסאפ</label><input id="fPhone" inputmode="tel" dir="ltr" value="'+esc(p.phone||'')+'"></div>'+
+    '<div class="fl"><label for="fAddr">כתובת</label><input id="fAddr" value="'+esc(p.addr||'')+'"></div><div class="fl"><label for="fNote">הערה</label><input id="fNote" value="'+esc(p.note)+'"></div>'+
     '<div class="fl"><label for="fMerge">איחוד עם אדם אחר (אותו אדם נרשם פעמיים)</label><select id="fMerge"><option value="">לא לאחד</option>'+D.people.filter(function(x){return x.id!==pid}).map(function(x){return '<option value="'+x.id+'">להעביר את כל ההלוואות של '+esc(x.name)+' לכאן</option>'}).join('')+'</select></div>'+
     '<button class="btn pri full" onclick="savePerson(\''+pid+'\')">שמור</button>')}
 function savePerson(pid){var p=person(pid),nm=$('fName').value.trim();if(!nm){$('fErr').textContent='חסר שם.';return}p.name=nm;p.note=$('fNote').value.trim();
+  var ph=$('fPhone').value.trim(),ad=$('fAddr').value.trim();if(ph)p.phone=ph;else delete p.phone;if(ad)p.addr=ad;else delete p.addr;
   var m=$('fMerge').value;if(m){D.loans.forEach(function(l){if(l.personId===m)l.personId=pid});D.people=D.people.filter(function(x){return x.id!==m})}
   closeSheet();save(true);toast(m?'אוחד ונשמר':'נשמר');render()}
 
@@ -1056,6 +1118,9 @@ async function renderLeads(){
     var amt=nz(A.amount)||nz((inv.talk||{}).amount);
     return '<button class="lead" onclick="go(\'lead\',\''+inv.code+'\')">'+badge+'<div class="t"><b>'+esc(inv.client_name||'ללא שם')+'</b><span>'+(inv.agent?esc(inv.agent)+' הביא, ':'')+new Date(inv.created_at).toLocaleDateString('he-IL')+'</span>'+(app&&!app.submitted_at?'<div class="prog"><b style="width:'+Math.round((app.step||0)/6*100)+'%"></b></div>':'')+'</div><div class="r">'+(amt?'<b>'+money(amt)+'</b>':'')+right+'</div></button>';
   }
+  var due=LD.inv.filter(remindDue);
+  if(due.length)h+='<div class="card remind"><b>🔔 '+(due.length===1?'לקוח אחד עוד לא מילא':due.length+' לקוחות עוד לא מילאו')+' את השאלון</b><span>עברו יומיים מאז ששלחת. תזכורת קצרה מחזירה הרבה מהם.</span>'+
+    due.map(function(inv){return '<div class="rrow"><div><b>'+esc(inv.client_name||'ללא שם')+'</b><small>'+esc(sendState(inv,appOf(inv.code)))+(remindLine(inv)?', '+esc(remindLine(inv)):'')+'</small></div><button class="btn pri" onclick="openRemind(\''+inv.code+'\')">שלח תזכורת</button></div>'}).join('')+'</div>';
   if(!LD.inv.length)h+='<div class="card empty">עוד לא נשלחו שאלונים. אחרי השיחה עם לקוח, לחץ "שלח שאלון ללקוח חדש".</div>';
   if(wait.length)h+='<div class="sec">מחכים להחלטה שלך</div>'+wait.map(function(x){return row(x[0],x[1])}).join('');
   if(prog.length)h+='<div class="sec">בתהליך</div>'+prog.map(function(x){return row(x[0],x[1])}).join('');
@@ -1173,6 +1238,39 @@ function sendState(inv,app){
   var s=(inv.talk||{})._sent;if(!s)return 'עוד לא נשלח';
   return 'נשלח ב'+(s.via==='mail'?'מייל':'וואטסאפ')+' '+new Date(s.at).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+', עוד לא נפתח';
 }
+/* Reminder for clients who got the form but didn't send it: due 48h after sending and 48h after the last reminder. */
+var REMIND_MS=48*3600*1000;
+function remindDue(inv){
+  var app=appOf(inv.code);if((app&&app.submitted_at)||(app&&app.decision))return false;
+  var K=inv.talk||{},s=K._sent;if(!s)return false;
+  var last=(K._remind&&K._remind.at)||s.at;return Date.now()-new Date(last).getTime()>=REMIND_MS;
+}
+function remindText(inv){
+  var app=appOf(inv.code),n=inv.client_name||'';
+  if(app&&app.step)return 'สวัสดีครับ คุณ'+n+'\nคุณกรอกแบบฟอร์มขอสินเชื่อไปแล้วถึงขั้นที่ '+app.step+' จาก 6 ข้อมูลที่กรอกไว้ยังอยู่ครบ กดลิงก์เดิมเพื่อทำต่อจากจุดที่ค้างไว้ได้เลยครับ:\n'+APPLY_URL+inv.code+'\nถ้าติดตรงไหน ตอบข้อความนี้ได้เลยครับ';
+  return 'สวัสดีครับ คุณ'+n+'\nแบบฟอร์มขอสินเชื่อของคุณยังรออยู่ครับ ใช้เวลาประมาณ 4 นาที:\n'+APPLY_URL+inv.code+'\nถ้ามีคำถาม ตอบข้อความนี้ได้เลยครับ';
+}
+function remindLine(inv){var r=(inv.talk||{})._remind;return r?'תזכורת '+(r.n>1?r.n+' ':'')+'נשלחה '+new Date(r.at).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'}):''}
+function openRemind(code){
+  var inv=LD.inv.find(function(x){return x.code===code});if(!inv)return;
+  var txt=remindText(inv),K=inv.talk||{},ph=K._phone?waNum(K._phone):'',em=K._email||'';
+  var wa='https://wa.me/'+ph+'?text='+encodeURIComponent(txt);
+  var ml='mailto:'+encodeURIComponent(em)+'?subject='+encodeURIComponent('แบบฟอร์มขอสินเชื่อ')+'&body='+encodeURIComponent(txt);
+  window._inviteTxt=txt;window._inviteCode=code;
+  openSheet('<h2>תזכורת ל'+esc(inv.client_name||'לקוח')+'</h2><div class="sub">'+esc(sendState(inv,appOf(code)))+(remindLine(inv)?', '+esc(remindLine(inv)):'')+'. ההודעה בתאית, באותו קישור אישי.</div>'+
+    '<div class="msgbox">'+esc(txt).replace(/\n/g,'<br>')+'</div>'+
+    '<div class="sendrow">'+(ph?'<a class="send wa" target="_blank" rel="noopener" href="'+wa+'" onclick="remindAsk()"><b>וואטסאפ</b><span dir="ltr">'+esc(K._phone)+'</span></a>':'')+
+    (em?'<a class="send ml" href="'+ml+'" onclick="remindAsk()"><b>מייל</b><span dir="ltr">'+esc(em)+'</span></a>':'')+'</div><div id="sentQ"></div>'+
+    '<div class="acts" style="margin-top:8px"><button class="btn sec2" onclick="copyInvite()">העתק הודעה</button><button class="btn sec2" onclick="closeSheet()">סגור</button></div>');
+}
+function remindAsk(){setTimeout(function(){var q=$('sentQ');if(!q)return;q.innerHTML='<div class="sentq"><b>התזכורת יצאה?</b><div class="acts"><button class="btn pri" onclick="markRemind()">כן, נשלחה</button><button class="btn sec2" onclick="$(\'sentQ\').innerHTML=\'\'">עוד לא</button></div></div>'},600)}
+async function markRemind(){
+  var code=window._inviteCode,inv=LD.inv.find(function(x){return x.code===code});if(!inv)return;
+  var old=(inv.talk||{})._remind,talk=Object.assign({},inv.talk||{},{_remind:{at:new Date().toISOString(),n:((old&&old.n)||0)+1}});
+  var r=await cloud.sb.from('yd_invites').update({talk:talk}).eq('code',code);
+  if(r.error){toast('לא נשמר: '+r.error.message);return}
+  inv.talk=talk;closeSheet();toast('נרשם. אם עוד יומיים לא ימלא, הוא יופיע כאן שוב');render();
+}
 function copyInvite(){var t=window._inviteTxt||'';function ok(){toast('ההודעה הועתקה')}
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fallback);else fallback();
   function fallback(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}}
@@ -1186,7 +1284,7 @@ async function renderLead(code){
   var h='<button class="back" onclick="go(\'leads\')">→ חזרה</button><div class="top"><div><small>'+(inv.agent?esc(inv.agent)+' הביא. ':'')+(A.amount?'מבקש '+money(A.amount)+(A.months?' ל-'+A.months+' חודשים':''):'')+(A.purpose?', '+HE.purpose[A.purpose]:'')+'</small><h1>'+esc(inv.client_name||'ללא שם')+'</h1></div></div>'+leadTools(code);
   if(!app||!app.submitted_at){
     h+='<div class="card empty">'+(app?(app.step?'הלקוח באמצע השאלון: שלב '+app.step+' מתוך 6.':'הלקוח פתח את הקישור ועוד לא התחיל למלא.'):sendState(inv,null)+'.')+'</div>'+
-       '<div class="acts"><button class="btn pri" onclick="showInviteMsg(LD.inv.find(function(x){return x.code===\''+code+'\'}));$(\'sheet\').hidden=false;$(\'veil\').hidden=false">'+((inv.talk||{})._sent||app?'שלח שוב':'שלח ללקוח')+'</button></div>'+
+       '<div class="acts"><button class="btn pri" onclick="showInviteMsg(LD.inv.find(function(x){return x.code===\''+code+'\'}));$(\'sheet\').hidden=false;$(\'veil\').hidden=false">'+((inv.talk||{})._sent||app?'שלח שוב':'שלח ללקוח')+'</button>'+((inv.talk||{})._sent?'<button class="btn sec2" onclick="openRemind(\''+code+'\')">שלח תזכורת</button>':'')+'</div>'+(remindLine(inv)?'<div class="sub" style="margin-top:6px">'+esc(remindLine(inv))+'</div>':'')+
        '<button class="more-link" onclick="delInvite(\''+code+'\')">מחיקת השאלון ‹</button>';
     $('view').innerHTML=h;return;
   }
