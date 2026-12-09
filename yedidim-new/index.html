@@ -2120,7 +2120,7 @@ var DX_PH={'לקנות בכמויות אצל ספק סיטונאי (Makro או �
 var DX_PHK=Object.keys(DX_PH).sort(function(a,b){return b.length-a.length});
 function dxThx(v){var t=v.trim();if(!t||!/[\u0590-\u05FF]/.test(t))return v;if(DX_EX[t]!=null)return v.replace(t,DX_EX[t]);if(DX_PH[t]!=null)return v.replace(t,DX_PH[t]);
   for(var i=0;i<DX_PHK.length;i++){var k=DX_PHK[i];if(v.indexOf(k)>=0)v=v.split(k).join(DX_PH[k])}return v}
-function dxTh(root){if(!root)return;var S=dxS(),keep={};if(S){keep[S.name]=1;S.items.forEach(function(it){if(DX_PH[it.n]==null)keep[it.n]=1})}
+function dxTh(root){if(!root)return;var S=dxS(),keep={};if(S){keep[S.name]=1;S.items.forEach(function(it){if(DX_PH[it.n]==null&&DX_EX[it.n]==null)keep[it.n]=1})}
   (function walk(n){if(n.nodeType===3){var k=n.nodeValue.trim();if(keep[k])return;var t=dxThx(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t;return}
     if(n.nodeType!==1||n.tagName==='SCRIPT')return;['placeholder','aria-label','title'].forEach(function(a){var v=n.getAttribute(a);if(v){var t=dxThx(v);if(t!==v)n.setAttribute(a,t)}});
     for(var c=n.firstChild;c;c=c.nextSibling)walk(c)})(root)}
