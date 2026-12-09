@@ -761,6 +761,7 @@ async function signOut(){if(cloud.ro)return ydBack(); /* borrowed Yedidim token:
   await cloud.sb.auth.signOut({scope:'local'});location.reload()}
 async function afterLogin(){
   var ad=await cloud.sb.rpc('ag_is_admin');
+  if(cloud.ro&&ad.data!==true)return ydFail(ad.error?'שגיאת ענן: '+ad.error.message:'החשבון שאיתו נכנסת לידידים לא מוגדר כמנהל בספרי הסוכנים.');
   if(ad.data===true){cloud.admin=true;$('app').innerHTML='<div class="empty">טוען…</div>';return adminLoad()}
   var code=lsGet('ag1.code');
   if(code){var c=await cloud.sb.rpc('ag_claim',{c:code});try{localStorage.removeItem('ag1.code')}catch(e){}
@@ -790,6 +791,10 @@ async function push(){
 }
 /* opened from Yedidim (manager): ?a=<agent id>&from=yd → straight to that agent's book, using Yedidim's login (read only) */
 var WANT_SEL=null,FROM_YD=false;
+async function ydSession(){
+  try{var pc=window.parent!==window&&window.parent.cloud;if(pc&&pc.sb){var r=await pc.sb.auth.getSession();if(r&&r.data&&r.data.session)return r.data.session}}catch(e){}
+  return ydToken()}
+function ydFail(msg){document.body.className='he';$('nav').hidden=true;$('app').innerHTML='<div class="gate" style="direction:rtl"><div class="logo">!</div><h1>הספר לא נפתח</h1><p>'+esc(msg)+'</p><button class="btn" onclick="ydBack()">חזרה לידידים</button></div>'}
 function ydToken(){try{var s=JSON.parse(localStorage.getItem('yd2.auth')||'null');if(s&&s.access_token&&s.user&&(+s.expires_at||0)*1000>Date.now()+60000)return s}catch(e){}return null}
 function start(){
   document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
@@ -798,10 +803,14 @@ function start(){
   if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
   if(!window.supabase){$('app').innerHTML='<div class="gate"><h1>ไม่มีอินเทอร์เน็ต</h1><p>ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</p></div>';return}
-  var yd=FROM_YD?ydToken():null; /* from Yedidim: always use Yedidim's fresh login, never an old book login */
-  if(yd){ /* borrow Yedidim's current token without touching its refresh token */
-    cloud.sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{global:{headers:{Authorization:'Bearer '+yd.access_token}},auth:{storageKey:'ag1.ro',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-    cloud.user=yd.user;cloud.ro=true;afterLogin();return}
+  if(FROM_YD){ /* from Yedidim: borrow Yedidim's live login (asked from the Yedidim window itself), never an old book login */
+    $('app').innerHTML='<div class="empty">טוען את הספר…</div>';
+    ydSession().then(function(yd){
+      if(!yd||!yd.access_token)return ydFail('לא נמצאה הכניסה של ידידים. סגור את הספר, ודא שבידידים כתוב "נשמר בענן", ופתח שוב.');
+      cloud.sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{global:{headers:{Authorization:'Bearer '+yd.access_token}},auth:{storageKey:'ag1.ro',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+      cloud.user=yd.user;cloud.ro=true;afterLogin();
+    }).catch(function(e){ydFail('שגיאה בפתיחת הספר: '+(e&&e.message||e))});
+    return}
   cloud.sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{auth:{storageKey:'ag1.auth',persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
   var started=false;
   cloud.sb.auth.onAuthStateChange(function(ev,session){var u=session?session.user:null;
