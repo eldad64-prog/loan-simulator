@@ -127,7 +127,7 @@ html,body{background:linear-gradient(180deg,#EEF3F0 0%,#E2EAE5 100%) fixed}
 .vbar span{display:block;font-size:12px;font-weight:700;opacity:.8}.vbar b{display:block;font-size:16px}
 .vb-b{display:flex;flex-direction:column;gap:6px}
 .vbar button{border:0;border-radius:99px;padding:6px 12px;font-weight:700;font-size:13px;white-space:nowrap}
-.vb-x{background:#0E5A43;color:#fff;box-shadow:0 3px 0 #083D2D}.vb-w{background:#1FAF55;color:#fff;box-shadow:0 3px 0 #12803C}
+.vb-x{background:#0E5A43;color:#fff;box-shadow:0 3px 0 #083D2D}.vb-c{background:#fff;color:#0E5A43;box-shadow:0 3px 0 #B9851F}.vb-w{background:#1FAF55;color:#fff;box-shadow:0 3px 0 #12803C}
 .vbar button:active{transform:translateY(2px);box-shadow:none}
 .bt .c.on,.bt .t.on{color:#fff}.bt .x.on{color:#B3261E;border-color:#B3261E}
 .bt .c.on{background:linear-gradient(180deg,#178163,#0E5A43);border-color:#0E5A43;box-shadow:0 4px 0 #083D2D,0 8px 14px -6px rgba(14,90,67,.6)}
@@ -337,7 +337,7 @@ function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if
   cloud.admin=false;route={v:'today'};closeSheet();render();window.scrollTo(0,0)}
 function ydBack(){try{if(window.parent!==window&&window.parent.agFrameClose)return window.parent.agFrameClose()}catch(e){}history.back()}
 function exitView(){if(FROM_YD)return ydBack();VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
-function vBar(){return '<div class="vbar"><div><span>👁 צפייה בלבד</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button></div></div>'}
+function vBar(){return '<div class="vbar"><div><span>👁 צפייה בלבד</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button>'+(FROM_YD&&YD_P?'<button class="vb-c" onclick="ydCard()">🗂 כרטיס בידידים</button>':'')+'</div></div>'}
 function save(){if(VIEW){B=JSON.parse(JSON.stringify(ADM.books[VIEW.id]||{rev:0,loans:[],pays:[]}));closeSheet();render();toast(LANG==='he'?'זה מצב צפייה: רק הסוכן מעדכן את הספר':'ดูอย่างเดียว');return}
   B.rev=(+B.rev||0)+1;lsSet(cacheKey(),JSON.stringify(B));render();queuePush()}
 function loan(id){return B.loans.filter(function(l){return l.id===id})[0]}
@@ -790,7 +790,8 @@ async function push(){
   if($('shade').hidden)render();
 }
 /* opened from Yedidim (manager): ?a=<agent id>&from=yd → straight to that agent's book, using Yedidim's login (read only) */
-var WANT_SEL=null,FROM_YD=false;
+var WANT_SEL=null,FROM_YD=false,YD_P=null;
+function ydCard(){try{var w=window.parent;if(w!==window&&w.go&&YD_P){w.agFrameClose();w.go('p',YD_P);return}}catch(e){}ydBack()}
 async function ydSession(){
   try{var pc=window.parent!==window&&window.parent.cloud;if(pc&&pc.sb){var r=await pc.sb.auth.getSession();if(r&&r.data&&r.data.session)return r.data.session}}catch(e){}
   return ydToken()}
@@ -798,7 +799,7 @@ function ydFail(msg){document.body.className='he';$('nav').hidden=true;$('app').
 function ydToken(){try{var s=JSON.parse(localStorage.getItem('yd2.auth')||'null');if(s&&s.access_token&&s.user&&(+s.expires_at||0)*1000>Date.now()+60000)return s}catch(e){}return null}
 function start(){
   document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
-  var P=new URLSearchParams(location.search);WANT_SEL=P.get('a');FROM_YD=P.get('from')==='yd';
+  var P=new URLSearchParams(location.search);WANT_SEL=P.get('a');FROM_YD=P.get('from')==='yd';YD_P=P.get('p');
   var q=P.get('c');if(q){lsSet('ag1.code',q)}
   if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
