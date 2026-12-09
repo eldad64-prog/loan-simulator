@@ -674,7 +674,7 @@ function renderHome(){
 }
 
 /* tap on an agent button: the key sinks, a light ring spreads, then the agent's page opens */
-function agTap(el,pid){if(el.classList.contains('tap'))return;el.classList.add('tap');setTimeout(function(){go('p',pid)},230)}
+function agTap(el,pid){if(el.classList.contains('tap'))return;el.classList.add('tap');setTimeout(function(){el.classList.remove('tap');openAgBook(pid)},230)}
 /* Repayment calendar: every monthly-pay loan with a due day, sorted by day, so dates don't get mixed up. */
 function dueBoard(){
   var today=new Date().getDate(),rows=[],noDate=0;
@@ -895,10 +895,10 @@ function openSheet(html){$('sheet').innerHTML='<div class="grab"></div>'+html;$(
 function closeSheet(){$('sheet').hidden=true;$('veil').hidden=true}
 /* Agent's own debt book (agent tool, ag_* tables). First time: link this person to one of the books. */
 /* the book opens inside Yedidim (full-screen frame), with a fresh Yedidim token, so the installed app never leaves or asks to log in */
-async function agBookGo(id){
+async function agBookGo(id,pid){
   try{if(cloud.sb)await cloud.sb.auth.getSession()}catch(e){}
   var f=$('agf');if(!f){f=document.createElement('div');f.id='agf';f.className='agf';document.body.appendChild(f)}
-  f.innerHTML='<iframe title="ספר הסוכן" src="../agent/?a='+encodeURIComponent(id)+'&from=yd&embed=1&t='+Date.now()+'"></iframe>';f.hidden=false;document.body.style.overflow='hidden';
+  f.innerHTML='<iframe title="ספר הסוכן" src="../agent/?a='+encodeURIComponent(id)+'&from=yd&embed=1'+(pid?'&p='+encodeURIComponent(pid):'')+'&t='+Date.now()+'"></iframe>';f.hidden=false;document.body.style.overflow='hidden';
 }
 function agFrameClose(){var f=$('agf');if(f){f.hidden=true;f.innerHTML=''}document.body.style.overflow=''}
 /* new agent: name (+ phone) → a person card in תיקי סוכנים; loans are added from inside the card */
@@ -912,10 +912,10 @@ async function agNewBook(pid){var p=person(pid);if(!cloud.sb||!cloud.user){toast
   agLink(pid,r.data.id)}
 async function openAgBook(pid,force){
   var p=person(pid);if(!p)return;
-  if(!cloud.sb||!cloud.user){if(p.ag&&!force)return agBookGo(p.ag);toast('צריך חיבור לענן כדי לפתוח את הספר');return}
+  if(!cloud.sb||!cloud.user){if(p.ag&&!force)return agBookGo(p.ag,pid);toast('צריך חיבור לענן כדי לפתוח את הספר');return}
   if(p.ag&&!force){ /* linked book still there? if it was deleted, ask again */
     var chk=await cloud.sb.from('ag_agents').select('id').eq('id',p.ag).maybeSingle();
-    if(chk.error||chk.data)return agBookGo(p.ag);
+    if(chk.error||chk.data)return agBookGo(p.ag,pid);
     delete p.ag;save(true);
   }
   openSheet('<h2>ספר הסוכן של '+esc(p.name)+'</h2><p class="ex">טוען את הספרים…</p>');
@@ -930,7 +930,7 @@ async function openAgBook(pid,force){
     '<p class="ex" style="text-align:right;margin:10px 0 6px">אין לו ספר עדיין? רק אז:</p><button class="btn ghost full" style="margin-bottom:8px;border:1.5px dashed var(--line)" onclick="agNewBook(\''+pid+'\')">+ ספר חדש וריק ל'+esc(p.name)+'</button>'+
     '<button class="btn ghost full" onclick="closeSheet()">ביטול</button>');
 }
-function agLink(pid,id){var p=person(pid);p.ag=id;save(true);closeSheet();if(agLink.inv){agLink.inv=false;return agInvite(pid)}agBookGo(id)}
+function agLink(pid,id){var p=person(pid);p.ag=id;save(true);closeSheet();if(agLink.inv){agLink.inv=false;return agInvite(pid)}agBookGo(id,pid)}
 /* invite: Thai message + the agent's own link, straight into WhatsApp Business on Android */
 async function agInvite(pid){
   var p=person(pid);if(!p)return;
