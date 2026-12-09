@@ -1,0 +1,1890 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F4F2EC">
+<title>Rings Sport</title>
+<!--
+  Yedidim, new app. Fully separate from the old app in /v2/.
+  - Own storage keys (prefix "yd2.") and own auth storage key, so it never reads or writes the old app's data.
+  - Own cloud table (yd_state), locked by row level security to the signed-in owner.
+  - No passwords or personal data in this file.
+  Note for the old service worker at the site root: this page already handles its own cloud code,
+  and the marker text "supabase-sync.js" here tells that worker not to inject the old sync script.
+-->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap" rel="stylesheet">
+<style>
+/* Layout: phone-first, one view at a time, fixed bottom bar; sheets slide up for every edit. */
+:root{
+  --bg:#E9EFEB; --surface:#FFFFFF; --ink:#13251E; --muted:#56665F; --line:#D5DED8;
+  --jade:#0E5A43; --jade-2:#13785A; --jade-soft:#DCEDE5;
+  --gold:#F2B134; --gold-soft:#FDF0D3; --gold-ink:#7A5000;
+  --blue:#2F5E8C; --blue-soft:#E1EBF5; --red:#C23B2A; --red-soft:#F9E1DD;
+  --on-dark:#FFFFFF; --veil:rgba(19,37,30,.45);
+  --display:"Secular One","Assistant",Arial,sans-serif; --body:"Assistant",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px}
+body{min-height:100vh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-align:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,.num,.big,.disp{font-family:var(--display);font-weight:400}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 120px max(16px,env(safe-area-inset-left,0px))}
+
+/* top */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:14px}
+.top h1{font-size:26px;line-height:1.1}
+.top small{color:var(--muted);font-size:14px;display:block}
+.sync{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.sync.ok{background:var(--jade-soft);color:var(--jade)} .sync.local{background:var(--gold-soft);color:var(--gold-ink)} .sync.err{background:var(--red-soft);color:var(--red)}
+.back{color:var(--jade);font-weight:700;padding:6px 0;margin-bottom:6px;display:inline-block}
+
+/* summary */
+.sum{background:var(--jade);color:var(--on-dark);border-radius:20px;padding:16px;margin-bottom:12px}
+.sum .lbl{opacity:.85;font-size:15px}
+.sum .big{font-size:36px;line-height:1.15}
+.sum .split{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.2)}
+.sum .split span{display:block;font-size:12px;opacity:.85}
+.sum .split b{font-size:17px}
+.alert{display:flex;gap:10px;align-items:center;background:var(--red-soft);color:var(--red);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-weight:700;font-size:15px}
+.sec{font-family:var(--display);font-size:18px;margin:8px 2px 10px}
+
+/* person card in list */
+.pc{display:block;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
+.pc .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.av{width:42px;height:42px;border-radius:50%;background:var(--jade);color:var(--on-dark);display:grid;place-items:center;font-family:var(--display);font-size:18px;flex:none}
+.pc .hd .nm{flex:1;min-width:0}
+.pc .hd b{font-size:18px;display:block}
+.chev{color:var(--muted);font-size:22px}
+.tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;display:inline-block;margin-left:4px}
+.tag.n{background:var(--blue-soft);color:var(--blue)} .tag.acc{background:var(--blue-soft);color:var(--blue)} .tag.ok{background:var(--jade-soft);color:var(--jade)} .tag.due{background:var(--gold-soft);color:var(--gold-ink)} .tag.late{background:var(--red-soft);color:var(--red)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.trio div{background:var(--bg);border-radius:12px;padding:8px}
+.trio span{display:block;font-size:12px;color:var(--muted)}
+.trio b{font-size:16px;font-variant-numeric:tabular-nums}
+.trio.white div{background:var(--surface);border:1px solid var(--line)}
+
+/* loan */
+.loan{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.loan .lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.loan .lh b{font-size:24px}
+.loan .lh span{font-size:13px;color:var(--muted);text-align:left}
+.terms{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.terms span{font-size:13px;font-weight:700;background:var(--bg);border-radius:99px;padding:3px 10px}
+.terms span.acc{background:var(--blue-soft);color:var(--blue)} .terms span.pay{background:var(--jade-soft);color:var(--jade)}
+.split3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.split3 div{border-radius:12px;padding:8px 4px}
+.split3 span{display:block;font-size:12px;color:var(--muted)}
+.split3 b{font-size:16px;font-variant-numeric:tabular-nums}
+.split3 .t{background:var(--bg)} .split3 .me{background:var(--jade-soft)} .split3 .me b{color:var(--jade)} .split3 .ag{background:var(--gold-soft)} .split3 .ag b{color:var(--gold-ink)}
+.plain{background:var(--gold-soft);color:var(--gold-ink);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.5;margin-top:10px}
+.cli{font-size:13px;color:var(--muted);margin-top:8px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.btn{padding:12px 10px;border-radius:12px;font-weight:700;text-align:center;font-size:15px}
+.btn.pri{background:var(--jade);color:var(--on-dark)} .btn.sec2{background:var(--surface);border:1.5px solid var(--line)} .btn.dark{background:var(--ink);color:var(--on-dark)} .btn.danger{background:var(--red-soft);color:var(--red)}
+.btn.full{display:block;width:100%}
+.btn.duebtn{margin-top:10px}
+.duerow{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;font:inherit;color:var(--ink);text-align:right;cursor:pointer}
+.duerow:first-child{border-top:0}
+.duerow .dd{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--bg);font-size:18px}
+.duerow .dn{flex:1;min-width:0}.duerow .dn b{display:block}.duerow .dn small{display:block;font-size:12.5px;color:var(--muted)}
+.duerow .tag{flex:none}
+.pinfos{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.pinfo{background:var(--surface);border:1.5px solid var(--line);border-radius:99px;padding:5px 11px;font-size:13.5px;color:var(--ink);text-decoration:none}
+a.pinfo{color:var(--jade);font-weight:700}
+.dueempty{font-size:13.5px;color:var(--muted);padding:8px 0}
+.plan{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+.plan>b{font-size:15px;display:block;margin-bottom:6px}
+.step{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
+.step i{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:none;background:var(--line)}
+.step.acc i{background:var(--blue)} .step.pay i{background:var(--jade)}
+.step b{font-size:15px}
+.step span{display:block;font-size:13px;color:var(--muted)}
+.step .st{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;margin-right:6px;vertical-align:middle}
+.st.now{background:var(--jade-soft);color:var(--jade)} .st.fut{background:var(--gold-soft);color:var(--gold-ink)} .st.past{background:var(--bg);color:var(--muted)}
+.more-link{color:var(--jade);font-weight:700;font-size:14px;margin-top:8px;display:inline-block;padding:4px 0}
+
+/* ledger */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.ledger{width:100%;border-collapse:collapse;font-size:14px}
+.ledger th{color:var(--muted);font-weight:600;font-size:12px;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+.ledger td{padding:9px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ledger tr:last-child td{border:0}
+.ledger td.k{font-weight:700}
+.pay-list .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pay-list .row:last-child{border:0}
+.pay-list .row span{color:var(--muted);font-size:13px;display:block}
+.x{color:var(--red);font-weight:700;padding:4px 8px}
+.empty{color:var(--muted);text-align:center;padding:24px 10px;line-height:1.6}
+.ex{font-size:13px;color:var(--muted);text-align:center;margin-top:14px;line-height:1.5}
+
+/* settings */
+.set .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--line);width:100%}
+.set .row:last-child{border:0}
+.set .row b{display:block}
+.set .row span{display:block;font-size:13px;color:var(--muted)}
+
+/* tab bar */
+.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding:8px max(6px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));z-index:5}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--muted);font-weight:600;min-width:56px;padding:4px}
+/* Gate: full-bleed banknote-green screen; a guilloche seal behind the name is the one ornament. */
+.gt{position:fixed;inset:0;z-index:5;overflow:auto;background:radial-gradient(120% 70% at 50% 0%,#13785A 0%,#0E5A43 45%,#08382A 100%);color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px)}
+.gt-bar{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.gt-bar small{font-size:15px;color:rgba(255,255,255,.72)}
+.gt-set{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.8);background:rgba(255,255,255,.08)}
+.gt-set svg{width:22px;height:22px}
+.gt-back{color:var(--gold);font-weight:700;font-size:17px;padding:8px 0}
+.gt-head{position:relative;text-align:center;padding:26px 0 30px}
+.gt-seal{position:absolute;left:50%;top:50%;width:250px;height:250px;transform:translate(-50%,-50%);color:var(--gold);opacity:.22;pointer-events:none}
+.gt-name{position:relative;font-family:var(--display);font-size:64px;line-height:1;color:var(--gold);letter-spacing:.5px;text-shadow:0 2px 0 rgba(0,0,0,.18)}
+.gt-hi{position:relative;font-size:19px;font-weight:600;margin-top:10px;color:rgba(255,255,255,.9)}
+.gt-btns{flex:1;display:flex;flex-direction:column;gap:14px;min-height:340px}
+.gt-b{position:relative;flex:1;width:100%;border-radius:28px;padding:22px 22px 20px;display:flex;flex-direction:column;text-align:right;overflow:hidden}
+.gt-b .ic{width:56px;height:56px;border-radius:18px;display:grid;place-items:center}
+.gt-b .ic svg{width:30px;height:30px}
+.gt-b .tx{margin-top:auto;padding-left:56px}
+.gt-b b{display:block;font-family:var(--display);font-weight:400;font-size:31px;line-height:1.12}
+.gt-b .tx span{display:block;font-size:16px;margin-top:4px}
+.gt-b .go{position:absolute;left:20px;bottom:20px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:26px;line-height:1}
+.gt-b:active{transform:scale(.985)}
+.gt-b.b1{background:var(--gold);color:#13251E;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+.gt-b.b1 .ic{background:#0E5A43;color:var(--gold)}
+.gt-b.b1 .tx span{color:#5a3d00}
+.gt-b.b1 .go{background:#0E5A43;color:var(--gold)}
+.gt-b.b2{background:rgba(255,255,255,.07);border:1.5px solid rgba(242,177,52,.45);color:#fff}
+.gt-b.b2 .ic{background:rgba(242,177,52,.16);color:var(--gold)}
+.gt-b.b2 .tx span{color:rgba(255,255,255,.75)}
+.gt-b.b2 .go{border:1.5px solid rgba(242,177,52,.6);color:var(--gold)}
+.gt-b.b2 .gt-pend{display:block;margin:0;position:absolute;top:22px;left:20px;background:var(--gold);color:#13251E;font-weight:700;font-size:14px;border-radius:99px;padding:5px 12px}
+.gate-hi small{color:var(--muted);font-size:14px}
+.gate-hi h1{margin:2px 0 16px}
+.tile{display:block;width:100%;border-radius:20px;padding:16px;margin-bottom:12px;text-align:right}
+.tile .tt{font-family:var(--display);font-size:21px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile.t1{background:var(--jade);color:var(--on-dark)}
+.tile.t1 .lbl{opacity:.85;font-size:14px;margin-top:8px}
+.tile.t1 .big{font-family:var(--display);font-size:36px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile.t1 .row{display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.22);font-size:14px}
+.tile.t1 .row b{display:block;font-size:17px}
+.tile.t2{background:var(--surface);border:1px solid var(--line)}
+.tile.t2 p{color:var(--muted);font-size:15px;margin-top:4px}
+.tile .pill{background:var(--gold-soft);color:var(--gold-ink);border-radius:20px;padding:3px 10px;font-family:var(--body);font-weight:700;font-size:13px;white-space:nowrap}
+.tile .pill.ok{background:var(--jade-soft);color:var(--jade)}
+.gate2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gate2 button{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;font-weight:700;font-size:16px;text-align:right}
+.gate2 span{display:block;color:var(--muted);font-weight:400;font-size:13px;margin-top:2px}
+.tabs button svg{width:24px;height:24px}
+.tabs button.on{color:var(--jade)}
+.tabs .fab{width:58px;height:58px;border-radius:50%;background:var(--gold);color:var(--jade);margin-top:-30px;box-shadow:0 6px 16px rgba(14,90,67,.3);justify-content:center;min-width:0}
+.tabs .fab svg{width:28px;height:28px}
+
+/* sheet */
+.veil{position:fixed;inset:0;background:var(--veil);z-index:20}
+.sheet{position:fixed;bottom:0;left:0;right:0;margin:0 auto;max-width:520px;max-height:92vh;overflow-y:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:21}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
+.sheet h2{font-size:22px;margin-bottom:4px}
+.sheet .sub{color:var(--muted);font-size:14px;margin-bottom:12px;line-height:1.45}
+.fl{margin-bottom:12px}
+.fl label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.fl input,.fl select,.fl textarea{width:100%;padding:12px;border-radius:12px;border:1.5px solid var(--line);font:inherit;font-size:16px;background:var(--surface);color:var(--ink)}
+.fl textarea{min-height:140px;direction:ltr;font-size:13px}
+.fl .hint{font-size:12px;color:var(--muted);margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts button{padding:12px 8px;border-radius:12px;border:1.5px solid var(--line);font-weight:700;text-align:center;background:var(--surface)}
+.opts button.on{border-color:var(--jade);background:var(--jade-soft);color:var(--jade)}
+.opts button small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
+.prev{background:var(--gold-soft);color:var(--gold-ink);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;margin-bottom:10px}
+.err{color:var(--red);font-size:14px;font-weight:700;margin-bottom:8px}
+
+/* lock */
+.lock{position:fixed;inset:0;background:var(--jade);color:var(--on-dark);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+.mark{font-family:var(--display);font-size:44px}
+.mark span{color:var(--gold)}
+.lock p{opacity:.9;margin-top:6px}
+.dots{display:flex;gap:14px;justify-content:center;margin:26px 0 18px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.7)}
+.dots i.f{background:var(--on-dark);border-color:var(--on-dark)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:290px}
+.pad button{height:58px;border-radius:16px;background:rgba(255,255,255,.12);color:var(--on-dark);font-size:24px;font-family:var(--display);text-align:center}
+.pad button:active{background:rgba(255,255,255,.25)}
+.lock .msg{min-height:22px;margin-top:12px;color:var(--gold);font-weight:700}
+.finger{margin:34px auto 16px;width:116px;height:116px;border-radius:50%;background:var(--gold);color:var(--jade);display:grid;place-items:center;box-shadow:0 0 0 12px rgba(242,177,52,.18)}
+.finger svg{width:58px;height:58px}
+.lock .help{margin-top:22px;color:var(--on-dark);opacity:.85;text-decoration:underline;font-size:14px;padding:6px}
+.agentv{position:fixed;inset:0;z-index:40;background:#E9EFEB;overflow-y:auto;direction:ltr;text-align:left;font-family:"Noto Sans Thai",Tahoma,Arial,sans-serif;color:#13251E}
+.agentv[hidden]{display:none}
+.av-in{max-width:480px;margin:0 auto;padding:18px 16px 32px}
+.av-x{font-size:14px;color:#56665F;border:1px solid #D5DED8;border-radius:99px;padding:6px 14px;margin-bottom:12px;background:#fff}
+.av-k{color:#56665F;font-size:14px}
+.agentv h1{font-size:25px;margin:2px 0 4px;font-family:inherit}
+.av-n{font-weight:700;margin:18px 0 -4px}
+.av-hero{background:#0E5A43;color:#fff;border-radius:20px;padding:16px;margin-top:12px}
+.av-hero span{font-size:13px;opacity:.85;display:block}
+.av-hero b{font-size:32px;font-variant-numeric:tabular-nums;display:block;margin-top:2px}
+.av-hero small{display:block;margin-top:6px;font-size:13px;opacity:.85}
+.av-st{background:#fff;border:1px solid #D5DED8;border-radius:16px;padding:12px 14px;margin-top:10px}
+.av-st.acc{border-left:5px solid #2F5E8C}.av-st.pay{border-left:5px solid #F2B134}
+.av-st .d{font-weight:700;font-size:15px}
+.av-st .t{font-size:14px;color:#56665F;margin-top:3px;line-height:1.5}
+.av-st .cap{font-size:12px;color:#56665F;margin-top:4px}
+.av-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.av-g div{background:#E9EFEB;border-radius:12px;padding:9px}
+.av-g span{font-size:12px;color:#56665F;display:block}
+.av-g b{font-size:18px;font-variant-numeric:tabular-nums}
+.av-g .me{background:#FDF0D3}.av-g .me b{color:#7A5000}
+.av-g .w{grid-column:1/3}
+.lock.rg{background:#F4F2EC;padding:0}
+.lock.rg svg{width:100%;max-width:460px;display:block;-webkit-tap-highlight-color:transparent}
+.lock.rg .hit{fill:transparent;cursor:default}
+.lock.rg .sp-t{font-family:Arial,sans-serif;font-weight:700;font-size:30px;color:#13251E;letter-spacing:.5px}
+.lock.rg .sp-s{font-family:Arial,sans-serif;font-size:15px;color:#56665F;margin-top:6px}
+.lock.rg .sp-l{font-family:Arial,sans-serif;font-size:13px;color:#56665F;margin-top:26px;display:flex;align-items:center;gap:8px}
+.lock.rg .sp-l i{width:8px;height:8px;border-radius:50%;background:#C23B2A;animation:sp 1.4s infinite}
+@keyframes sp{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.lock.rg .sp-l i{animation:none}}
+
+/* leads */
+.lead{display:flex;align-items:center;gap:12px;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.score{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-size:18px;flex:none;color:var(--on-dark)}
+.score.g{background:var(--jade)} .score.y{background:var(--gold);color:var(--ink)} .score.r{background:var(--red)} .score.n{background:var(--line);color:var(--muted);font-size:13px}
+.lead .t{flex:1;min-width:0}
+.lead .t b{display:block}
+.lead .t span{font-size:13px;color:var(--muted)}
+.lead .r{text-align:left}
+.lead .r b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.prog{height:6px;background:var(--bg);border-radius:99px;margin-top:6px;overflow:hidden}
+.prog b{display:block;height:100%;background:var(--gold)}
+.hero{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+.ring{width:110px;height:110px;max-width:100%}
+.hero .lv{font-family:var(--display);font-size:20px}
+.hero p{font-size:14px;color:var(--muted);line-height:1.45;margin-top:4px}
+.bars{display:grid;gap:10px}
+.bar .h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.bar .h span{color:var(--muted)}
+.bar .tr{height:10px;background:var(--bg);border-radius:99px;overflow:hidden}
+.bar .tr b{display:block;height:100%;border-radius:99px}
+.gate{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px;margin-bottom:12px;font-size:15px;line-height:1.45}
+.gate.r{background:var(--red-soft);color:var(--red)} .gate.g{background:var(--jade-soft);color:var(--jade)}
+.why{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px;line-height:1.45}
+.why:last-child{border:0}
+.why .pt{direction:ltr;unicode-bidi:isolate;font-family:var(--display);font-size:15px;min-width:40px;text-align:center;border-radius:8px;padding:1px 0;height:fit-content}
+.pt.m{background:var(--red-soft);color:var(--red)} .pt.p{background:var(--jade-soft);color:var(--jade)} .pt.z{background:var(--bg);color:var(--muted)}
+.why span{color:var(--muted);display:block}
+.cmp{width:100%;border-collapse:collapse;font-size:14px}
+.cmp th{color:var(--muted);font-weight:600;font-size:12px;text-align:right;padding:6px 3px;border-bottom:1px solid var(--line)}
+.cmp td{padding:8px 3px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
+.cmp tr:last-child td{border:0}
+.cmp td.gap{color:var(--red);font-weight:700}
+details.qa{border-bottom:1px solid var(--line)}
+details.qa:last-child{border:0}
+details.qa summary{padding:11px 0;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.qa summary::-webkit-details-marker{display:none}
+details.qa summary::after{content:"+";color:var(--muted)}
+details.qa[open] summary::after{content:"−"}
+.qa .in{padding:0 0 12px;display:grid;gap:6px;font-size:14px}
+.qa .in span{color:var(--muted)}
+.docrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.docrow:last-child{border:0}
+.chk{display:flex;flex-wrap:wrap;gap:8px}
+.chk label{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600}
+.chk label.base{background:var(--jade-soft);border-color:var(--jade-soft);color:var(--jade)}
+.chk input{width:auto}
+.ltools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.ltools button{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 6px;font-weight:700;font-size:14px;line-height:1.25;text-align:center;color:var(--jade);min-height:52px}
+.ref .rq{padding:9px 0;border-bottom:1px solid var(--line)} .ref .rq:last-child{border-bottom:0}
+.ref .rq b{display:block;font-size:16px;line-height:1.4}
+.ref .rq span{display:block;color:var(--muted);font-size:14px;line-height:1.45;margin-top:2px}
+.mup{display:inline-block;background:rgba(242,177,52,.2);color:var(--gold);border-radius:99px;padding:2px 10px;font-weight:700;font-size:14px;margin-top:6px}
+.msub{color:var(--muted);font-size:14px;line-height:1.45;margin:-4px 2px 10px}
+.lgd{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:8px}
+.lgd i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:5px;vertical-align:-1px}
+.chart{display:block;width:100%;height:auto}
+.sim label{font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.sim label b{color:var(--jade);font-family:var(--display);font-weight:400;font-size:20px}
+.sim input[type=range]{width:100%;accent-color:var(--jade);height:30px}
+.mbar{display:flex;align-items:center;gap:10px;width:100%;padding:7px 0}
+.mbar .mb-n{width:70px;font-weight:700;font-size:15px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbar .mb-tr{flex:1;height:12px;background:var(--bg);border-radius:99px;overflow:hidden}
+.mbar .mb-tr b{display:block;height:100%;border-radius:99px;background:var(--jade)}
+.mbar.hot .mb-tr b{background:var(--gold)}
+.mbar .mb-pc{width:40px;text-align:left;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sendrow{display:flex;gap:10px}
+.send{flex:1;min-width:0;border-radius:18px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-decoration:none}
+.send svg{width:30px;height:30px;margin-bottom:6px}
+.send b{font-family:var(--display);font-weight:400;font-size:20px}
+.send span{font-size:13px;opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.send.wa{background:#1F8F55;color:#fff}
+.send.ml{background:var(--blue);color:#fff}
+.card.remind{background:var(--gold-soft);border:1.5px solid var(--gold);margin-bottom:12px}
+.card.remind>b{display:block;font-size:16px;color:var(--gold-ink)}.card.remind>span{display:block;font-size:13.5px;color:var(--gold-ink);margin:2px 0 8px}
+.rrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(122,80,0,.18)}
+.rrow b{display:block}.rrow small{display:block;font-size:12.5px;color:var(--muted)}.rrow .btn{flex:none;padding:9px 12px;font-size:14px}
+.sentq{background:var(--gold-soft);border-radius:14px;padding:12px;margin-top:10px}
+.sentq b{display:block;margin-bottom:8px;color:var(--gold-ink)}
+.msgbox{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;margin-bottom:10px;word-break:break-word;direction:ltr;text-align:left}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--on-dark);padding:10px 16px;border-radius:12px;font-weight:700;z-index:60;font-size:15px;max-width:90vw;text-align:center}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+
+/* ===== 3D layer (9.12): raised keys, lit cards, vivid jade + gold, same as the agents' book ===== */
+body{background:linear-gradient(180deg,#EDF4F0 0%,#E1EBE5 100%) fixed}
+h1{text-shadow:0 1px 0 #fff,0 3px 6px rgba(14,60,45,.15)}
+.sec{text-shadow:0 1px 0 #fff,0 2px 4px rgba(14,60,45,.12)}
+/* green hero cards */
+.sum,.tile.t1,.av-hero{position:relative;overflow:hidden;background:radial-gradient(130% 90% at 85% 0%,#25A77B 0%,#138060 38%,#0B4F3A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 0 #083D2D,0 18px 30px -12px rgba(8,61,45,.7)}
+.sum::after,.tile.t1::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,0) 40%);pointer-events:none}
+.sum .big,.tile.t1 .big{text-shadow:0 2px 0 rgba(0,0,0,.22),0 6px 14px rgba(0,0,0,.25)}
+/* white cards float on a lip */
+.pc,.loan,.card,.lead,.hero,.tile.t2,.gate2 button,.av-st{background:linear-gradient(180deg,#FFFFFF 0%,#F4F8F6 100%);border:1px solid #D9E3DD;box-shadow:inset 0 1px 0 #fff,0 4px 0 #CAD7D0,0 14px 22px -14px rgba(14,60,45,.45)}
+.pc,.lead,.gate2 button,.tile.t2{transition:transform .08s,box-shadow .08s}
+.pc:active,.lead:active,.gate2 button:active,.tile.t2:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff,0 1px 0 #CAD7D0}
+.av{background:radial-gradient(circle at 35% 28%,#2BB585,#0E5A43 75%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 4px 8px -3px rgba(8,61,45,.5)}
+.trio div,.split3 div,.av-g div{box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 3px 0 rgba(14,60,45,.12)}
+.split3 .me,.trio .me{background:linear-gradient(180deg,#E9F7F0,#CFEBDD)}
+.split3 .ag{background:linear-gradient(180deg,#FFF6E0,#FBE3AE)}
+.split3 .t{background:linear-gradient(180deg,#F4F8F6,#E3ECE7)}
+.tag,.terms span,.sync,.st,.pill{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 1px 2px rgba(0,0,0,.1)}
+.tag.late,.alert{background:linear-gradient(180deg,#FDECEA,#F7D3CE)}
+.alert{box-shadow:inset 0 1px 0 #fff,0 3px 0 #E7B2AB}
+.plain,.prev,.card.remind{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 3px 0 #EBCF8E}
+/* buttons are keys you press */
+.btn{transition:transform .08s,box-shadow .08s}
+.btn.pri{background:linear-gradient(180deg,#1E9670,#0E5A43);box-shadow:0 5px 0 #083D2D,0 10px 16px -8px rgba(8,61,45,.6)}
+.btn.pri:active{transform:translateY(4px);box-shadow:0 1px 0 #083D2D}
+.btn.sec2{background:linear-gradient(180deg,#fff,#F0F5F2);border:1.5px solid #CFDCD4;box-shadow:0 4px 0 #0E5A43,0 8px 14px -8px rgba(14,90,67,.4)}
+.btn.sec2:active{transform:translateY(3px);box-shadow:0 1px 0 #0E5A43}
+.btn.dark{background:linear-gradient(180deg,#2A4338,#13251E);box-shadow:0 5px 0 #000,0 10px 16px -8px rgba(0,0,0,.5)}
+.btn.dark:active{transform:translateY(4px);box-shadow:0 1px 0 #000}
+.btn.danger{background:linear-gradient(180deg,#FDF0EE,#F7D6D1);box-shadow:0 4px 0 #E0A49E}
+.btn.danger:active{transform:translateY(3px);box-shadow:0 1px 0 #E0A49E}
+.back{background:linear-gradient(180deg,#fff,#F0F4F2);border:1px solid #D5DED8;border-radius:99px;padding:4px 12px;box-shadow:0 3px 0 #C9D3CD;transition:transform .08s,box-shadow .08s}
+.back:active{transform:translateY(2px);box-shadow:none}
+.opts button,.ltools button,.pinfo{box-shadow:0 3px 0 #C9D3CD;transition:transform .08s,box-shadow .08s}
+.opts button:active,.ltools button:active{transform:translateY(2px);box-shadow:none}
+.opts button.on{background:linear-gradient(180deg,#E9F7F0,#CFEBDD);box-shadow:0 3px 0 #0E5A43}
+.duerow .dd{background:linear-gradient(180deg,#fff,#E6EEE9);box-shadow:inset 0 1px 0 #fff,0 3px 0 #CAD7D0}
+.score{box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 4px 8px -3px rgba(0,0,0,.35)}
+.send.wa{background:linear-gradient(180deg,#2BC468,#1F8F55);box-shadow:0 5px 0 #12663B,0 10px 16px -8px rgba(18,102,59,.6)}
+.send.ml{background:linear-gradient(180deg,#4A84BD,#2F5E8C);box-shadow:0 5px 0 #1F4161,0 10px 16px -8px rgba(31,65,97,.6)}
+/* fields sink into the page */
+.fl input,.fl select,.fl textarea{background:linear-gradient(180deg,#F3F7F5,#FFFFFF);box-shadow:inset 0 2px 5px rgba(14,60,45,.14),0 1px 0 #fff;border-color:#CBD6CF}
+.fl input:focus,.fl select:focus,.fl textarea:focus{box-shadow:inset 0 2px 5px rgba(14,60,45,.14),0 0 0 3px rgba(242,177,52,.35)}
+/* bottom bar + sheet */
+.tabs{background:linear-gradient(180deg,#FFFFFF,#F1F6F3);box-shadow:0 -8px 20px -10px rgba(14,60,45,.35);border-top:0}
+.tabs button.on svg{filter:drop-shadow(0 3px 4px rgba(14,90,67,.4));transform:translateY(-2px)}
+.tabs .fab{background:radial-gradient(circle at 35% 28%,#FFE08A,#F2B134 60%,#D9961B);box-shadow:inset 0 -3px 0 rgba(0,0,0,.15),0 6px 0 #B9851F,0 12px 20px -6px rgba(14,90,67,.45)}
+.sheet{background:linear-gradient(180deg,#F6FAF8,#E9F0EC);box-shadow:0 -14px 30px -10px rgba(0,0,0,.35)}
+.grab{box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
+.ledger th,.cmp th{background:linear-gradient(180deg,#FFFFFF,#E4EDE8);text-shadow:0 1px 0 #fff}
+.prog,.bar .tr,.mbar .mb-tr{box-shadow:inset 0 2px 3px rgba(14,60,45,.18)}
+.prog b,.mbar.hot .mb-tr b{background:linear-gradient(180deg,#FFD877,#F2B134 55%,#D9961B)}
+.mbar .mb-tr b{background:linear-gradient(180deg,#2BB585,#0E5A43)}
+.toast{box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.15)}
+/* gate + manager doors: gold key and glass key */
+.gt-name{text-shadow:0 2px 0 #9A6A0E,0 6px 16px rgba(0,0,0,.35)}
+.gt-b{transition:transform .1s,box-shadow .1s}
+.gt-b.b1{background:linear-gradient(160deg,#FFD877 0%,#F2B134 50%,#E09B1C 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 7px 0 #A9740F,0 20px 30px -10px rgba(0,0,0,.5)}
+.gt-b.b1:active{transform:translateY(5px);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 2px 0 #A9740F}
+.gt-b.b2{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 0 rgba(0,0,0,.28),0 18px 28px -12px rgba(0,0,0,.55)}
+.gt-b.b2:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 0 rgba(0,0,0,.28)}
+.gt-b .ic,.gt-b .go{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 0 rgba(0,0,0,.25)}
+.gt-b.b1 .gt-pend{position:absolute;top:22px;left:20px;background:#0E5A43;color:var(--gold);font-weight:700;font-size:14px;border-radius:99px;padding:5px 12px;box-shadow:0 3px 0 #083D2D}
+.gt-set{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 0 rgba(0,0,0,.25)}
+/* page transitions (see animView) */
+.pg-f{animation:pgF .34s cubic-bezier(.2,.8,.2,1) backwards}
+.pg-b{animation:pgB .34s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes pgF{from{opacity:0;transform:translateX(-28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes pgB{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
+.gt.pg-f .gt-b,.gt.pg-b .gt-b{animation:pgUp .42s cubic-bezier(.2,.8,.2,1) backwards}
+.gt .gt-b:nth-child(2){animation-delay:.07s}.gt .gt-b:nth-child(3){animation-delay:.14s}
+@keyframes pgUp{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+.btn.agwa{background:linear-gradient(180deg,#2BC468,#1FAF55);color:#fff;box-shadow:0 5px 0 #12803C,0 10px 16px -8px rgba(18,128,60,.6);transition:transform .08s,box-shadow .08s}
+.btn.agwa:active{transform:translateY(4px);box-shadow:0 1px 0 #12803C}
+/* agent buttons on תיקי סוכנים */
+.agg{display:grid;gap:12px;margin-bottom:14px}
+.agb{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;padding:14px 14px 14px 12px;border-radius:20px;text-align:right;
+  background:linear-gradient(180deg,#fff 0%,var(--pt-bg,#F4F8F6) 100%);border:1.5px solid var(--pt-line,#D9E3DD);
+  box-shadow:inset 0 1px 0 #fff,0 6px 0 var(--pt-line,#CAD7D0),0 16px 24px -14px rgba(14,60,45,.5);transition:transform .1s,box-shadow .1s}
+.agb:active,.agb.tap{transform:translateY(5px);box-shadow:inset 0 1px 0 #fff,0 1px 0 var(--pt-line,#CAD7D0)}
+.agb::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;border-radius:50%;background:var(--pt-line,#9FD0B8);opacity:0;transform:translate(-50%,-50%) scale(0);pointer-events:none}
+.agb.tap::after{animation:agRing .45s ease-out forwards}
+@keyframes agRing{0%{opacity:.55;transform:translate(-50%,-50%) scale(0)}100%{opacity:0;transform:translate(-50%,-50%) scale(30)}}
+.agb-av{flex:none;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;font-family:var(--display);font-size:22px;color:var(--pt-ink,#0E5A43);
+  background:radial-gradient(circle at 35% 28%,#fff 0%,var(--pt-bg,#EAF6F0) 40%,var(--pt-line,#9FD0B8) 100%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.08),0 4px 0 var(--pt-line,#9FD0B8)}
+.agb-t{flex:1;min-width:0}
+.agb-t b{display:block;font-family:var(--display);font-weight:400;font-size:21px;color:var(--pt-ink,#13251E);line-height:1.15}
+.agb-t small{display:block;font-size:13.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.agb-s{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.agb-s i{font-style:normal;font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.agb.tap::after{animation:none}}
+/* "הכסף שלי": raised chart card, lit bars */
+.chart rect{filter:drop-shadow(0 2px 2px rgba(14,60,45,.25))}
+.sim .trio div{background:linear-gradient(180deg,#fff,#EEF4F1)}
+.mbar{border-radius:12px;padding:8px 6px;margin-bottom:4px;transition:transform .08s,background .1s}
+.mbar:active{transform:translateY(2px);background:#EAF3EE}
+.mbar .mb-tr{height:14px}
+/* per-agent soft colour (set inline by pTint) */
+.pc[style*="--pt-bg"]{background:linear-gradient(180deg,#fff 0%,var(--pt-bg) 100%);border-color:var(--pt-line);border-inline-start:5px solid var(--pt-line)}
+.pc[style*="--pt-bg"] .av{background:radial-gradient(circle at 35% 28%,#fff 0%,var(--pt-bg) 30%,var(--pt-line) 100%);color:var(--pt-ink)}
+.duerow[style*="--pt-bg"] .dd{background:linear-gradient(180deg,#fff,var(--pt-bg));color:var(--pt-ink);box-shadow:inset 0 1px 0 #fff,0 3px 0 var(--pt-line)}
+.duerow[style*="--pt-bg"] .dn b{color:var(--pt-ink)}
+@media (prefers-reduced-motion:reduce){.btn,.back,.pc,.lead,.gt-b,.opts button,.ltools button{transition:none}}
+/* ===== rebuild 9.12: one home, the agent book as the single place ===== */
+.dryb{background:#2F5E8C;color:#fff;border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px;margin-bottom:10px;text-align:center}
+.pendb{display:flex;justify-content:space-between;align-items:center;width:100%;background:linear-gradient(180deg,#FFF6E0,#FBE3AE);color:var(--gold-ink);border-radius:16px;padding:12px 14px;margin-bottom:12px;font-size:15.5px;box-shadow:0 4px 0 #E2BD63}
+.pendb:active{transform:translateY(3px);box-shadow:0 1px 0 #E2BD63}
+.kb{font-size:15.5px}
+.kb[lang=th]{font-family:"Noto Sans Thai","Leelawadee UI",Tahoma,var(--body)}
+.k-bar0{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.k-bar0 .back{margin:0}
+.k-lang{display:flex;background:linear-gradient(180deg,#E3ECE7,#F4F8F6);border-radius:99px;padding:4px;box-shadow:inset 0 2px 5px rgba(14,60,45,.18)}
+.k-lang button{min-width:68px;min-height:40px;padding:6px 14px;border-radius:99px;font-weight:700;font-size:16px;color:var(--muted);text-align:center}
+.k-lang button.on{background:linear-gradient(180deg,#1E9670,#0E5A43);color:#fff;box-shadow:0 3px 0 #083D2D}
+.k-who{display:flex;align-items:center;gap:12px;margin:4px 0 12px}
+.k-who>div{flex:1;min-width:0}.k-who small{display:block;color:var(--muted);font-size:14px}.k-who h1{font-size:28px;line-height:1.1;color:var(--pt-ink,var(--ink))}
+.k-who .agb-av{width:52px;height:52px}
+.k-lock{background:linear-gradient(180deg,#FFFDF6,#FFF3D6);border:2px solid #E9C46A;border-radius:20px;padding:14px;margin-bottom:14px;box-shadow:inset 0 1px 0 #fff,0 5px 0 #D9AE4B,0 16px 24px -14px rgba(122,80,0,.45)}
+.k-lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.k-lh b{font-family:var(--display);font-weight:400;font-size:20px;color:#5E3F00}.k-lh span{font-size:13px;color:#7A5000}
+.k-lbig{margin:8px 0 4px}.k-lbig span{display:block;font-size:14px;color:#7A5000}.k-lbig b{font-family:var(--display);font-weight:400;font-size:32px;color:#3D2A00;font-variant-numeric:tabular-nums}
+.k-lrow{padding:8px 0;border-top:1px solid rgba(122,80,0,.18);font-size:15px;line-height:1.55;color:#3D2A00}
+.k-lrow small{display:block;font-size:13px;color:#7A5000;font-weight:700}.k-lrow i{font-style:normal;color:#7A5000}
+.k-lsum{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;background:rgba(14,90,67,.09);border-radius:12px;padding:8px 10px;margin-top:6px}
+.k-lsum span{font-weight:700;color:var(--jade)}.k-lsum b{font-family:var(--display);font-weight:400;font-size:21px;color:var(--jade)}.k-lsum small{color:var(--muted);font-size:13.5px}
+.k-larr{background:var(--red-soft);color:var(--red);border-radius:12px;padding:8px 10px;margin-top:6px;font-weight:700}
+.k-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:linear-gradient(180deg,#E3ECE7,#F1F6F3);border-radius:18px;padding:5px;margin-bottom:14px;box-shadow:inset 0 2px 5px rgba(14,60,45,.16);position:sticky;top:6px;z-index:4}
+.k-tabs button{min-height:44px;border-radius:14px;font-weight:700;font-size:15px;color:var(--muted);text-align:center;padding:6px 2px;line-height:1.15}
+.k-tabs button.on{background:linear-gradient(180deg,#fff,#F2F6F4);color:var(--pt-ink,var(--jade));box-shadow:0 3px 0 var(--pt-line,#C9D3CD),0 6px 10px -6px rgba(0,0,0,.3)}
+.k-in{animation:kIn .22s ease-out}@keyframes kIn{from{opacity:.3;transform:translateY(6px)}to{opacity:1;transform:none}}
+.k-h2{margin:2px 2px 10px}.k-h2 small{display:block;color:var(--muted);font-size:14px}.k-h2 b{font-family:var(--display);font-weight:400;font-size:22px}
+.k-hero{position:relative;overflow:hidden;color:#fff;border-radius:20px;padding:14px 16px;margin-bottom:10px;background:radial-gradient(130% 90% at 85% 0%,#25A77B 0%,#138060 38%,#0B4F3A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 5px 0 #083D2D,0 16px 26px -12px rgba(8,61,45,.7)}
+.k-hero span{font-size:14px;opacity:.9}.k-hero b{display:block;font-family:var(--display);font-weight:400;font-size:34px;font-variant-numeric:tabular-nums}.k-hero small{font-size:14px;opacity:.92}
+.k-bar{height:10px;background:rgba(255,255,255,.22);border-radius:99px;margin:8px 0 6px;overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.3)}.k-bar i{display:block;height:100%;background:linear-gradient(180deg,#FFD877,#F2B134 55%,#D9961B);border-radius:99px}
+.k-pm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.k-pm div{background:linear-gradient(180deg,#fff,#F4F8F6);border-radius:14px;padding:9px 12px;font-size:14px;color:var(--muted);box-shadow:inset 0 1px 0 #fff,0 3px 0 #CAD7D0}.k-pm b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+.k-note{font-size:14px;color:var(--muted);margin:6px 2px 10px;line-height:1.5}
+.k-sec{font-family:var(--display);font-size:18px;margin:14px 2px 8px}
+.k-it,.k-row{display:block;width:100%;text-align:start;background:linear-gradient(180deg,#fff,#F4F8F6);border:1px solid #D9E3DD;border-radius:16px;padding:11px 13px;margin-bottom:8px;box-shadow:inset 0 1px 0 #fff,0 4px 0 #CAD7D0;transition:transform .08s,box-shadow .08s}
+.k-it:active,.k-row:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff,0 1px 0 #CAD7D0}
+.k-it.done{background:linear-gradient(180deg,#F7FAF8,#EEF3F0)}
+.k-ih{display:flex;align-items:center;gap:8px}.k-ih b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16.5px}
+.k-amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.k-amt.late{color:var(--red)}
+.k-tag{font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--blue-soft);color:var(--blue);white-space:nowrap}.k-tag.m{background:var(--gold-soft);color:var(--gold-ink)}
+.k-sub{display:block;font-size:14px;color:var(--muted);margin-top:3px}.k-sub.late{color:var(--red);font-weight:700}
+.k-mrow{display:block;margin-top:7px}
+.k-mk{display:inline-block;font-size:14px;font-weight:700;padding:4px 12px;border-radius:10px}
+.k-mk.c{background:#0E5A43;color:#fff}.k-mk.t{background:#2F5E8C;color:#fff}.k-mk.x{background:var(--red-soft);color:var(--red)}.k-mk.w{background:#EEF1EF;color:var(--muted)}
+.k-ok{background:linear-gradient(180deg,#E6F3EC,#D3E8DD);color:var(--jade);border-radius:14px;padding:10px 12px;font-weight:700;margin:6px 0 12px}.k-ok.off{background:#EEF1EF;color:var(--muted)}
+.k-debt{background:linear-gradient(180deg,#FCE8E6,#F5D2CE);color:var(--red);border-radius:14px;padding:10px 12px;font-weight:700;margin-bottom:12px}
+.k-empty{background:linear-gradient(180deg,#fff,#F4F8F6);border-radius:16px;padding:18px;color:var(--muted);text-align:center;line-height:1.6;margin:8px 0;box-shadow:inset 0 1px 0 #fff,0 3px 0 #CAD7D0}
+.k-warn{background:var(--gold-soft);color:var(--gold-ink);border-radius:14px;padding:10px 12px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.k-wa{background:linear-gradient(180deg,#2BC468,#1FAF55);color:#fff;border-radius:99px;padding:7px 14px;font-weight:700;box-shadow:0 3px 0 #12803C}
+.k-ref{color:var(--jade);font-weight:700;text-decoration:underline}
+.k-chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
+.k-chips button{white-space:nowrap;padding:8px 13px;border-radius:99px;background:#fff;font-size:14px;font-weight:700;color:var(--muted);box-shadow:0 3px 0 #C9D3CD}
+.k-chips button.on{background:var(--ink);color:#fff;box-shadow:0 3px 0 #000}
+.k-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#fff;border-radius:14px;padding:4px;margin-bottom:12px;box-shadow:inset 0 2px 5px rgba(14,60,45,.12)}
+.k-seg button{padding:9px;border-radius:11px;font-weight:700;font-size:15px;text-align:center;color:var(--muted)}.k-seg button.on{background:var(--ink);color:#fff}
+.k-row{display:flex;align-items:center;gap:10px}
+.k-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--jade);background:radial-gradient(circle at 35% 30%,#F4FBF7,#CFE6DB)}
+.k-rt{flex:1;min-width:0}.k-rt b{display:block;font-size:16.5px}.k-rt span{display:block;font-size:13.5px;color:var(--muted)}
+.k-chip{font-size:13px;font-weight:700;padding:4px 9px;border-radius:99px;white-space:nowrap;background:var(--jade-soft);color:var(--jade)}
+.k-chip.late{background:var(--red-soft);color:var(--red)}.k-chip.due{background:var(--gold-soft);color:var(--gold-ink)}.k-chip.off{background:#EEF1EF;color:var(--muted)}
+.k-tw{overflow-x:auto;border-radius:16px;background:#fff;margin-bottom:12px;box-shadow:0 3px 0 #C9D6CF,0 14px 22px -14px rgba(14,60,45,.45)}
+.k-tb{width:100%;border-collapse:collapse;font-size:14px}
+.k-tb th,.k-tb td{padding:8px 7px;border-bottom:1px solid #E3EAE6;text-align:start;vertical-align:top}
+.k-tb th{background:linear-gradient(180deg,#fff,#E1EBE5);color:#3E5249;font-size:13px;white-space:nowrap}
+.k-tb td.n{white-space:nowrap;font-variant-numeric:tabular-nums}.k-tb td.late{color:var(--red);font-weight:700}
+.k-tb td.nm{white-space:nowrap;unicode-bidi:plaintext;position:sticky;inset-inline-start:0;background:#fff}
+.k-tb tr.tot td{background:linear-gradient(180deg,#25996F,#0E5A43);color:#fff;font-weight:700}
+.k-tb tr[onclick]{cursor:pointer}.k-tb tr[onclick]:active td{background:#E1EFE7}
+.k-card{background:linear-gradient(180deg,#fff,#F4F8F6);border:1px solid #D9E3DD;border-radius:18px;padding:13px;margin-bottom:12px;box-shadow:inset 0 1px 0 #fff,0 4px 0 #CAD7D0}
+.k-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.k-g2 span{display:block;font-size:13.5px;color:var(--muted)}.k-g2 b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.k-dots{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:6px}
+.k-dots span{height:32px;border-radius:8px;display:grid;place-items:center;font-size:13px;background:#F1F4F2;color:var(--muted)}
+.k-dots .c{background:var(--jade-soft);color:var(--jade)}.k-dots .t{background:var(--blue-soft);color:var(--blue)}.k-dots .x,.k-dots .miss{background:var(--red-soft);color:var(--red)}.k-dots .part{background:var(--gold-soft);color:var(--gold-ink)}.k-dots .now{outline:2px solid var(--gold)}
+.k-lg{font-size:13.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+.k-rx{display:flex;justify-content:space-between;gap:8px;width:100%;padding:9px 0;border-top:1px solid var(--line);font-size:15px;text-align:start}
+.k-rx span{color:var(--muted)}.k-rx.late span{color:var(--red)}
+.k-mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.k-mnav b{font-family:var(--display);font-weight:400;font-size:21px}
+.k-mnav button{width:44px;height:40px;border-radius:12px;background:linear-gradient(180deg,#fff,#F0F4F2);font-size:20px;text-align:center;box-shadow:0 4px 0 #C9D3CD}
+.k-mnav button:disabled{opacity:.3}
+@media (prefers-reduced-motion:reduce){.k-in{animation:none}.k-it,.k-row{transition:none}}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <main id="view"></main>
+</div>
+
+<nav class="tabs" id="tabs" aria-label="ניווט ראשי">
+  <button data-t="home" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg>סוכנים</button>
+  <button data-t="leads" onclick="go('leads')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 12l2 2 4-4"/></svg>לקוחות</button>
+  <button data-t="money" onclick="go('money')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>הכסף שלי</button>
+  <button data-t="more" onclick="go('more')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>עוד</button>
+</nav>
+
+<div class="veil" id="veil" hidden onclick="closeSheet()"></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></div>
+<div class="lock" id="lock" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
+<script>
+/* ================= storage (own keys only) ================= */
+/* ?dry=1 = test mode: reads the real data, never writes it (own local copy, no cloud save) */
+var DRY=/[?&]dry=1/.test(location.search);
+var KEY=DRY?'yd2.dry':'yd2.data', PINKEY='yd2.bio', UNLOCK='yd2.unlocked';
+var D=null;
+function blank(){return {v:1,rev:0,updated:null,people:[],loans:[]}}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+function load(){try{D=JSON.parse(lsGet(KEY)||'null')}catch(e){D=null} if(!D||!Array.isArray(D.people))D=blank()}
+function save(silent){D.rev=(D.rev||0)+1;D.updated=new Date().toISOString();lsSet(KEY,JSON.stringify(D));cloudQueue();if(!silent)render()}
+function uid(){return (crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))}
+
+/* ================= helpers ================= */
+var HM=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+function mk(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+function addM(m,n){var y=+m.slice(0,4),mo=+m.slice(5,7)-1+n;y+=Math.floor(mo/12);mo=((mo%12)+12)%12;return y+'-'+String(mo+1).padStart(2,'0')}
+function mName(m){return HM[+m.slice(5,7)-1]+' '+m.slice(0,4)}
+function money(n){return '฿'+Math.round(n||0).toLocaleString('en-US')}
+function pct(n){return (Math.round((+n||0)*100)/100)+'%'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v){v=String(v==null?'':v).replace(/[,\s฿]/g,'');var n=parseFloat(v);return isFinite(n)?n:NaN}
+function $(id){return document.getElementById(id)}
+function toast(t){var el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2200)}
+function person(id){return D.people.find(function(p){return p.id===id})}
+/* each agent gets one soft colour of their own (stable per person): card tint, number box and avatar */
+var TINTS=[['#EAF6F0','#0E5A43','#9FD0B8'],['#EAF1FA','#2F5E8C','#A9C3E0'],['#FBF1E1','#8A5A00','#E8C98A'],['#F6ECF6','#7A3E7A','#D7B4D7'],['#FCEDEA','#A8392B','#E8B5AE'],['#EDF5F7','#1E6672','#A6CCD3'],['#F1F0FA','#4B4596','#BDB8E3']];
+function pTint(id){var i=D.people.findIndex(function(p){return p.id===id});var t=TINTS[(i<0?0:i)%TINTS.length];return '--pt-bg:'+t[0]+';--pt-ink:'+t[1]+';--pt-line:'+t[2]}
+function loansOf(pid){return D.loans.filter(function(l){return l.personId===pid&&!l.closed})}
+function letter(s){s=String(s||'').replace(/^Sochen\s*/i,'');return s.charAt(0)||'?'}
+var NOW=mk();
+
+/* ================= engine =================
+   Each loan: principal at start month, periods [{from,mode:'pay'|'acc',rate,share}], payments [{id,date,month,kind:'fee'|'principal',amount,note}].
+   Month by month: fee = principal x rate. acc: whole fee added to principal. pay: fee split, agent keeps share, the rest is due to Eldad.
+   Principal payments lower the principal at the end of their month. */
+function periodAt(l,m){var p=null;(l.periods||[]).slice().sort(function(a,b){return a.from<b.from?-1:1}).forEach(function(x){if(x.from<=m)p=x});return p||(l.periods||[])[0]}
+function calcLoan(l){
+  var p=+l.principal||0,rows=[],m=l.start,guard=0,arrears=0;
+  while(m<=NOW&&guard<240){
+    var per=periodAt(l,m),fee=p*(+per.rate||0)/100,ag=per.mode==='pay'?fee*(+per.share||0)/100:0,me=per.mode==='pay'?fee-ag:0;
+    var recv=0,prin=0,wv=0;(l.payments||[]).forEach(function(x){if(x.month===m){if(x.kind==='fee')recv+=+x.amount;else if(x.kind==='waive'||x.kind==='todebt')wv+=+x.amount;else prin+=+x.amount}});
+    rows.push({m:m,p:p,fee:fee,mode:per.mode,me:me,ag:ag,recv:recv,wv:wv,prin:prin,rate:per.rate,share:per.share});
+    if(m<NOW&&per.mode==='pay')arrears+=Math.max(0,me-recv-wv);
+    if(m<NOW){ if(per.mode==='acc')p+=fee; p=Math.max(0,p-prin); }
+    m=addM(m,1);guard++;
+  }
+  var cur=rows[rows.length-1]||{p:p,fee:0,me:0,ag:0,recv:0,wv:0,prin:0,mode:'pay'};
+  return {rows:rows,principal:Math.max(0,cur.p-cur.prin),cur:cur,arrears:arrears,per:periodAt(l,NOW)};
+}
+function personStats(pid){
+  var t={principal:0,fee:0,me:0,ag:0,recv:0,wv:0,arrears:0,acc:0,n:0};
+  loansOf(pid).forEach(function(l){var c=calcLoan(l);t.n++;t.principal+=c.principal;t.fee+=c.cur.fee;t.me+=c.cur.me;t.ag+=c.cur.ag;t.recv+=c.cur.recv;t.wv+=c.cur.wv||0;t.arrears+=c.arrears;if(c.cur.mode==='acc')t.acc++});
+  return t;
+}
+/* Month series for the money screen, from..to (may run past NOW).
+   Past months follow calcLoan exactly; future months assume the plan in the periods and no principal repayments. */
+function moneySeries(from,to){
+  var out={},m=from;while(m<=to){out[m]={p:0,me:0,ag:0,recv:0};m=addM(m,1)}
+  D.loans.forEach(function(l){
+    var end=l.closed?mk(new Date(l.closed)):null,p=+l.principal||0,m=l.start,g=0;
+    while(m<=to&&g<400){
+      if(end&&m>end)break;
+      var per=periodAt(l,m),fee=p*(+per.rate||0)/100,ag=per.mode==='pay'?fee*(+per.share||0)/100:0,me=per.mode==='pay'?fee-ag:0,recv=0,prin=0;
+      (l.payments||[]).forEach(function(x){if(x.month===m){if(x.kind==='fee')recv+=+x.amount;else if(x.kind==='principal')prin+=+x.amount}});
+      if(out[m]){out[m].p+=p;out[m].me+=me;out[m].ag+=ag;out[m].recv+=recv}
+      if(per.mode==='acc')p+=fee;
+      p=Math.max(0,p-prin);
+      m=addM(m,1);g++;
+    }
+  });
+  return out;
+}
+function statusTag(t){
+  if(t.n===0)return '<span class="tag n">אין הלוואות פעילות</span>';
+  if(t.arrears>0.5)return '<span class="tag late">חוב '+money(t.arrears)+'</span>';
+  if(t.acc===t.n)return '<span class="tag acc">בצבירה</span>';
+  if(t.me>0&&t.recv+t.wv>=t.me-0.5)return '<span class="tag ok">שולם החודש</span>';
+  return '<span class="tag due">לתשלום החודש</span>';
+}
+
+/* ================= router ================= */
+var route={v:'home',id:null};
+/* page transitions: deeper page slides in from the left (RTL forward), going back slides in from the right; cards follow one after another */
+var DEPTH={home:0,money:0,leads:0,more:0,p:1,lead:1};
+function animView(dir){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  var kids=[].slice.call($('view').children);
+  kids.forEach(function(el,i){el.classList.remove('pg-f','pg-b');void el.offsetWidth;el.style.animationDelay=Math.min(i,8)*35+'ms';el.classList.add(dir==='b'?'pg-b':'pg-f')});
+}
+function go(v,id){var from=DEPTH[route.v]||0;route={v:v,id:id||null};var h='#'+v+(id?'-'+id:'');if(location.hash!==h){try{history.pushState(null,'',h)}catch(e){location.hash=h}}render();window.scrollTo(0,0);animView((DEPTH[v]||0)<from?'b':'f')}
+function readHash(){var h=(location.hash||'').slice(1);if(h.indexOf('p-')===0)route={v:'p',id:h.slice(2)};else if(h.indexOf('lead-')===0)route={v:'lead',id:h.slice(5)};else if(h==='more'||h==='leads'||h==='money')route={v:h,id:null};else route={v:'home',id:null}}
+window.addEventListener('popstate',function(){var from=DEPTH[route.v]||0;readHash();render();animView((DEPTH[route.v]||0)>from?'f':'b')});
+
+function render(){
+  NOW=mk();
+  document.querySelectorAll('.tabs [data-t]').forEach(function(b){var on=b.dataset.t===route.v||(route.v==='p'&&b.dataset.t==='home')||(route.v==='lead'&&b.dataset.t==='leads');b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  if(route.v==='p'&&person(route.id))return renderBook(route.id);
+  if(route.v==='leads')return renderLeads();
+  if(route.v==='lead')return renderLead(route.id);
+  if(route.v==='more')return renderMore();
+  if(route.v==='money')return renderMoney();
+  renderHome();
+}function syncBadge(){
+  if(cloud.state==='ok')return '<span class="sync ok">נשמר בענן</span>';
+  if(cloud.state==='err')return '<span class="sync err">שגיאת ענן</span>';
+  if(cloud.state==='busy')return '<span class="sync local">שומר…</span>';
+  return '<span class="sync local" onclick="go(\'more\')">רק בטלפון</span>';
+}
+
+/* ================= home ================= */
+/* ---- "הכסף שלי": fund, income by month (6 back, 6 ahead), reinvest calculator, spread across people ---- */
+var SM=['ינו׳','פבר׳','מרץ','אפר׳','מאי','יוני','יולי','אוג׳','ספט׳','אוק׳','נוב׳','דצמ׳'];
+function renderMoney(){
+  var from=addM(NOW,-6),to=addM(NOW,6),S=moneySeries(from,to),ms=Object.keys(S).sort();
+  var list=D.people.map(function(p){return {p:p,t:personStats(p.id)}}).filter(function(x){return x.t.n>0});
+  var P=0,ME=0;list.forEach(function(x){P+=x.t.principal;ME+=x.t.me});
+  var p0=S[from].p,grow=P-p0,R=P?ME/P:0;
+  var h='<div class="top"><div><small>הכסף שלי</small><h1>הקופה וההכנסה</h1></div></div>';
+  h+='<div class="sum"><div class="lbl">כסף בחוץ היום</div><div class="big num">'+money(P)+'</div>'+
+     (Math.abs(grow)>0.5?'<span class="mup">'+(grow>0?'+':'−')+money(Math.abs(grow)).replace('฿','฿')+' מאז '+HM[+from.slice(5,7)-1]+'</span>':'')+
+     '<div class="split" style="grid-template-columns:1fr 1fr"><div><span>מגיע לך החודש</span><b class="num">'+money(ME)+'</b></div><div><span>תשואה לך על הקופה</span><b class="num">'+(Math.round(R*1000)/10)+'% בחודש</b></div></div></div>';
+  // income chart
+  var mx=1;ms.forEach(function(m){mx=Math.max(mx,S[m].me+S[m].ag)});mx=Math.ceil(mx*1.1/10000)*10000;
+  var W=340,H=160,n=ms.length,bw=18,gap=(W-n*bw)/n,g='<defs><linearGradient id="gJ" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2BB585"/><stop offset=".55" stop-color="#138060"/><stop offset="1" stop-color="#0A4A37"/></linearGradient><linearGradient id="gG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFE08A"/><stop offset=".55" stop-color="#F2B134"/><stop offset="1" stop-color="#C98A12"/></linearGradient></defs>';
+  [0,mx/2,mx].forEach(function(v){var y=H-v/mx*(H-12);g+='<line x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+W+'" y="'+(y-3)+'" font-size="9" fill="var(--muted)" text-anchor="end">'+Math.round(v/1000)+'K</text>'});
+  ms.forEach(function(m,i){var x=W-(i+1)*(bw+gap)+gap/2,fut=m>NOW,cur=m===NOW,hm=S[m].me/mx*(H-12),ha=S[m].ag/mx*(H-12);
+    g+='<rect x="'+x+'" y="'+(H-hm)+'" width="'+bw+'" height="'+Math.max(hm,0)+'" rx="4" fill="'+(fut?'var(--jade-soft)':'url(#gJ)')+'"'+(fut?' stroke="var(--jade)" stroke-dasharray="3 2"':'')+'><title>'+mName(m)+': לך '+money(S[m].me)+', לסוכנים '+money(S[m].ag)+'</title></rect>';
+    if(ha>0.5)g+='<rect x="'+x+'" y="'+(H-hm-ha-2)+'" width="'+bw+'" height="'+ha+'" rx="4" fill="url(#gG)" opacity="'+(fut?.5:1)+'"/>';
+    g+='<text x="'+(x+bw/2)+'" y="'+(H+13)+'" font-size="9" fill="'+(cur?'var(--ink)':'var(--muted)')+'" font-weight="'+(cur?700:400)+'" text-anchor="middle">'+SM[+m.slice(5,7)-1]+'</text>';
+    if(cur)g+='<line x1="'+(x-gap/2)+'" x2="'+(x-gap/2)+'" y1="0" y2="'+H+'" stroke="var(--ink)" stroke-dasharray="2 3"/>';
+  });
+  h+='<div class="sec">הכנסה לפי חודש</div><div class="msub">מה מגיע לך כל חודש. מימין 6 חודשים אחורה, ומשמאל לקו: 6 חודשים קדימה לפי ההסדרים שבמערכת.</div>'+
+     '<div class="card"><div class="lgd"><span><i style="background:var(--jade)"></i>לך</span><span><i style="background:var(--jade-soft);outline:1.5px dashed var(--jade)"></i>צפוי לך</span><span><i style="background:var(--gold)"></i>לסוכנים</span></div><svg viewBox="0 0 340 176" class="chart" role="img" aria-label="הכנסה לפי חודש">'+g+'</svg></div>';
+  // calculator
+  h+='<div class="sec">מה אם אחזיר חלק מהרווח לקופה?</div><div class="msub">כל חודש חלק מההכנסה שלך יוצא כהלוואה חדשה, באותה תשואה של היום ('+(Math.round(R*1000)/10)+'% בחודש). הקופה גדלה, וההכנסה גדלה איתה.</div>'+
+     '<div class="card sim"><label for="simP">כמה מההכנסה להחזיר לקופה <b id="simPv"></b></label><input id="simP" type="range" min="0" max="100" step="10" value="50" oninput="simRun()">'+
+     '<label for="simM" style="margin-top:10px">לכמה זמן <b id="simMv"></b></label><input id="simM" type="range" min="6" max="36" step="6" value="12" oninput="simRun()">'+
+     '<div class="trio" style="grid-template-columns:1fr 1fr;margin-top:12px"><div><span>הקופה בסוף</span><b id="simF"></b></div><div style="background:var(--jade-soft)"><span>הכנסה בחודש בסוף</span><b id="simI" style="color:var(--jade)"></b></div><div><span>נכנס לכיס בדרך</span><b id="simK"></b></div><div><span>בלי להחזיר כלום</span><b id="simZ"></b></div></div>'+
+     '<svg id="simG" viewBox="0 0 340 110" class="chart" style="margin-top:12px" role="img" aria-label="צמיחת הקופה"></svg>'+
+     '<div class="msub" style="margin:8px 0 0">ההנחה: יש מספיק לווים טובים לכסף החדש, וכולם משלמים. זה חישוב, לא הבטחה.</div></div>';
+  // spread
+  list.sort(function(a,b){return b.t.principal-a.t.principal});
+  h+='<div class="sec">איפה הכסף שלך</div><div class="msub">כמה מהקופה אצל כל אדם. מעל 30% אצל אדם אחד מסומן בצהוב.</div><div class="card">'+
+     list.map(function(x){var pc=P?x.t.principal/P*100:0;return '<button class="mbar'+(pc>30?' hot':'')+'" onclick="go(\'p\',\''+x.p.id+'\')"><span class="mb-n">'+esc(x.p.name)+'</span><span class="mb-tr"><b style="width:'+pc.toFixed(1)+'%"></b></span><span class="mb-pc">'+Math.round(pc)+'%</span></button>'}).join('')+'</div>';
+  $('view').innerHTML=h;
+  renderMoney.F0=P;renderMoney.R=R;simRun();
+}
+function simRun(){
+  var p=+$('simP').value/100,m=+$('simM').value,F0=renderMoney.F0,R=renderMoney.R,f=F0,pocket=0,pts=[f];
+  for(var i=0;i<m;i++){var inc=f*R;pocket+=inc*(1-p);f+=inc*p;pts.push(f)}
+  $('simPv').textContent=Math.round(p*100)+'%';$('simMv').textContent=m+' חודשים';
+  $('simF').textContent=money(f);$('simI').textContent=money(f*R);$('simK').textContent=money(pocket);$('simZ').textContent=money(F0*R*m)+' לכיס';
+  var W=340,H=104,mx=pts[pts.length-1]*1.06||1,y0=H-F0/mx*H;
+  var d=pts.map(function(v,i){return (i?'L':'M')+(W-i/m*W).toFixed(1)+','+(H-v/mx*H).toFixed(1)}).join(' ');
+  $('simG').innerHTML='<defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2BB585" stop-opacity=".55"/><stop offset="1" stop-color="#2BB585" stop-opacity=".05"/></linearGradient></defs><path d="'+d+' L0,'+H+' L'+W+','+H+' Z" fill="url(#gA)"/><line x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'" stroke="var(--muted)" stroke-dasharray="3 3"/><path d="'+d+'" fill="none" stroke="var(--jade)" stroke-width="2.5"/><text x="'+(W-2)+'" y="'+(y0-4)+'" font-size="9" fill="var(--muted)">היום</text>';
+}
+function renderHome(){
+  var list=D.people.map(function(p){return {p:p,t:personStats(p.id)}}).filter(function(x){return x.t.n>0});
+  list.sort(function(a,b){return b.t.arrears-a.t.arrears||b.t.principal-a.t.principal});
+  var T={principal:0,fee:0,me:0,ag:0,recv:0,wv:0,arrears:0,late:0};
+  list.forEach(function(x){['principal','fee','me','ag','recv','wv','arrears'].forEach(function(k){T[k]+=x.t[k]});if(x.t.arrears>0.5)T.late++});
+  var h='<div class="top"><div><small>'+mName(NOW)+'</small><h1>הסוכנים</h1></div>'+syncBadge()+'</div>';
+  if(DRY)h='<div class="dryb">מצב בדיקה: הנתונים האמיתיים מוצגים, ושום שינוי לא נשמר</div>'+h;
+  if(!D.people.length){
+    h+='<div class="card empty"><b class="disp" style="font-size:20px;color:var(--ink)">'+(cloud.state==='busy'?'טוען…':'עוד אין כאן סוכנים')+'</b><br><br><button class="btn pri" onclick="openNewAgent()">+ סוכן חדש</button></div>';
+    $('view').innerHTML=h;return;
+  }
+  h+='<div class="sum"><div class="lbl">כסף בחוץ</div><div class="big num">'+money(T.principal)+'</div>'+
+     '<div class="split"><div><span>עמלה החודש</span><b class="num">'+money(T.fee)+'</b></div><div><span>לך החודש</span><b class="num">'+money(T.me)+'</b></div><div><span>לסוכנים</span><b class="num">'+money(T.ag)+'</b></div></div></div>';
+  h+='<div class="trio white" style="margin-bottom:12px"><div><span>התקבל החודש</span><b class="num" style="color:var(--jade)">'+money(T.recv)+'</b></div><div><span>עוד צפוי החודש</span><b class="num">'+money(Math.max(0,T.me-T.recv-T.wv))+'</b></div><div><span>חוב מחודשים קודמים</span><b class="num" style="color:'+(T.arrears>0.5?'var(--red)':'var(--ink)')+'">'+money(T.arrears)+'</b></div></div>';
+  if(T.late)h+='<div class="alert">⚠ '+T.late+(T.late===1?' סוכן חייב':' סוכנים חייבים')+' תשלום מחודשים קודמים</div>';
+  var pend=LD.loaded?LD.apps.filter(function(a){return a.submitted_at&&!a.decision}).length:0;
+  if(pend)h+='<button class="pendb" onclick="go(\'leads\')"><b>'+(pend===1?'לקוח אחד ממתין':pend+' לקוחות ממתינים')+' להחלטה</b><span>‹</span></button>';
+  if(!LD.loaded&&cloud.user&&!renderHome.busy){renderHome.busy=true;leadsLoad().then(function(){renderHome.busy=false;if(route.v==='home')renderHome()})}
+  /* one raised button per agent (replaces the repayment table and the per-person cards) */
+  var today=new Date().getDate();
+  var all=D.people.map(function(p){return {p:p,t:personStats(p.id)}}); /* new agents without loans show too */
+  var ags=all.map(function(x){var p=x.p,t=x.t,days=[],late=t.arrears>0.5,allPaid=true,any=false;
+    D.loans.forEach(function(l){if(l.personId!==p.id||l.closed||l.free)return;var c=calcLoan(l);if(c.per.mode!=='pay'||!l.payDay)return;any=true;
+      var paid=c.cur.recv+(c.cur.wv||0)>=c.cur.me-0.5;if(!paid){allPaid=false;days.push(+l.payDay);if(+l.payDay<today)late=true}});
+    days.sort(function(a,b){return a-b});var nd=days.length?days[0]:null;
+    var st=!t.n?'<span class="tag n">בלי הלוואות</span>':late?'<span class="tag late">באיחור</span>':nd===today?'<span class="tag due">היום</span>':nd!=null?'<span class="tag n">בעוד '+(nd-today)+' ימים</span>':any&&allPaid?'<span class="tag ok">התקבל</span>':t.acc===t.n?'<span class="tag acc">צבירה</span>':'';
+    return {p:p,t:t,nd:nd,late:late,st:st}});
+  ags.sort(function(a,b){return (b.late-a.late)||((a.nd==null?99:a.nd)-(b.nd==null?99:b.nd))||(b.t.principal-a.t.principal)});
+  h+='<div class="sec">הסוכנים</div><div class="agg">';
+  ags.forEach(function(a){if(a.p.ag&&!AGB[a.p.ag])kbLoad(a.p.ag)});
+  ags.forEach(function(a){var p=a.p,t=a.t;
+    h+='<button class="agb" style="'+pTint(p.id)+'" onclick="agTap(this,\''+p.id+'\')"><span class="agb-av">'+esc(letter(p.name))+'</span><span class="agb-t"><b>'+esc(p.name)+'</b><small>'+(t.n?money(t.principal)+' · '+(t.acc===t.n?'נוסף לקרן '+money(t.fee):'לך '+money(t.me)):'עוד אין כסף מאלדד')+(agLine(p)?'<br>📒 '+agLine(p):'')+'</small></span><span class="agb-s">'+a.st+(a.nd!=null?'<i>'+a.nd+' לחודש</i>':'')+'</span></button>'});
+  h+='</div>';
+  h+='<button class="btn pri full" style="margin-top:6px" onclick="openNewAgent()">+ סוכן חדש</button>';
+  $('view').innerHTML=h;
+}
+
+/* tap on an agent button: the key sinks, a light ring spreads, then the agent's page opens */
+function agTap(el,pid){if(el.classList.contains('tap'))return;el.classList.add('tap');setTimeout(function(){el.classList.remove('tap');go('p',pid)},230)}
+/* ================= person ================= */
+function plainText(l,name,c){
+  var per=c.per;
+  if(per.mode==='acc')return 'ל'+name+' ניתנו '+money(l.principal)+'. כרגע בצבירה: כל חודש '+pct(per.rate)+' מהקרן נוספים לקרן ולא משולמים. הקרן עכשיו '+money(c.principal)+'.';
+  return 'כל חודש '+pct(per.rate)+' מהקרן, כלומר '+money(c.cur.fee)+'. '+(+per.share>0?'מזה '+pct(per.share)+' נשארים אצל '+name+', כלומר '+money(c.cur.ag)+'. אליך מגיעים '+money(c.cur.me)+'.':'כל הסכום מגיע אליך.');
+}
+/* "מול אלדד" tab of the book (Hebrew, Eldad's controls): the money Eldad gave this agent, the arrangement, payments to Eldad */
+function personPanel(pid){
+  var p=person(pid),t=personStats(pid),ls=loansOf(pid);
+  var h='';
+  var info=[];if(p.phone)info.push('<a class="pinfo" href="https://wa.me/'+waNum(p.phone)+'" target="_blank" rel="noopener" dir="ltr">'+esc(p.phone)+'</a>');if(p.addr)info.push('<span class="pinfo">'+esc(p.addr)+'</span>');
+  if(info.length)h+='<div class="pinfos">'+info.join('')+'</div>';
+  if(p.note)h+='<p class="ex" style="text-align:right;margin:-6px 0 12px">'+esc(p.note)+'</p>';
+  h+='<div class="acts" style="margin-top:0"><button class="btn pri" onclick="openLoanSheet(null,\''+pid+'\')">+ הלוואה חדשה</button><button class="btn sec2" onclick="openPerson(\''+pid+'\')">✏️ פרטי הסוכן</button></div>';
+  h+='<button class="btn full agwa" style="margin:10px 0 6px" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור לספר ל'+esc(p.name)+' בוואטסאפ</button>';
+  h+='<button class="more-link" style="margin:0 0 10px" onclick="openAgBook(\''+pid+'\',true)">'+(p.ag?'החלפת הספר המשויך':'שיוך ספר לווים')+' ‹</button>';  (D.temps||[]).filter(function(x){return x.pid===pid}).forEach(function(x){
+    var live=NOW<x.end;
+    h+='<div class="card" style="border:2px solid var(--gold);margin-bottom:10px"><b style="font-size:17px">'+(live?'הסדר זמני':'הסדר זמני שהסתיים')+'</b>'+
+      '<div style="font-size:15px;line-height:1.6;margin-top:6px">'+esc(x.text)+'</div>'+
+      '<div class="acts" style="grid-template-columns:1fr"><button class="btn sec2" onclick="askUndoTemp(\''+x.id+'\')">ביטול ההסדר הזמני, חזרה למה שהיה</button></div></div>';
+  });
+  h+='<div class="sec">ההלוואות</div>';
+  if(!ls.length)h+='<div class="card empty">אין הלוואות פעילות.</div>';
+  ls.forEach(function(l,i){
+    var c=calcLoan(l),per=c.per;
+    if(l.free){
+      var back=(l.payments||[]).reduce(function(s,x){return s+(x.kind==='principal'?+x.amount:0)},0);
+      h+='<div class="loan"><div class="lh"><b class="num">'+money(c.principal)+'</b><span>הלוואה '+(i+1)+'</span></div>'+
+        '<div class="terms"><span class="pay">חוב בלי עמלה</span></div>'+
+        '<div class="plain">'+esc(l.note||'')+'. על הסכום הזה אין עמלה. כל החזר מקטין אותו עד שהוא נסגר.'+(back>0?' הוחזרו עד עכשיו '+money(back)+'.':'')+'</div>'+
+        '<div class="acts"><button class="btn pri" onclick="openPay(\''+l.id+'\')">רשום החזר</button><button class="btn sec2" onclick="openLoanSheet(\''+l.id+'\')">עריכה או סגירה</button></div></div>';
+      return;
+    }
+    h+='<div class="loan"><div class="lh"><b class="num">'+money(c.principal)+'</b><span>הלוואה '+(i+1)+(l.clientRef?'<br>'+esc(l.clientRef):'')+'</span></div>'+
+       '<div class="terms"><span class="'+per.mode+'">'+(per.mode==='acc'?'בצבירה':'תשלום כל חודש')+'</span><span>'+pct(per.rate)+' לחודש</span>'+(per.mode==='acc'?'':'<span>'+pct(per.share)+' ל'+esc(p.name)+'</span>')+(l.term?'<span>'+l.term+' חודשים</span>':'')+'</div>'+
+       (per.mode==='acc'?'<div class="split3" style="grid-template-columns:1fr 1fr"><div class="t"><span>עמלה בחודש</span><b>'+money(c.cur.fee)+'</b></div><div class="me" style="background:var(--blue-soft)"><span>כולה נוספת לקרן</span><b style="color:var(--blue)">'+money(c.cur.fee)+'</b></div></div>':
+       '<div class="split3"><div class="t"><span>עמלה בחודש</span><b>'+money(c.cur.fee)+'</b></div><div class="me"><span>לך</span><b>'+money(c.cur.me)+'</b></div><div class="ag"><span>ל'+esc(p.name)+'</span><b>'+money(c.cur.ag)+'</b></div></div>')+
+       (per.mode==='acc'?'<div class="plain">'+plainText(l,esc(p.name),c)+'</div>':'')+
+       (l.clientRef?'<div class="cli">לקוח רשום, מידע עזר: '+esc(l.clientRef)+'</div>':'')+
+       planHtml(l)+
+       (per.mode==='pay'?'<button class="btn sec2 full duebtn" onclick="openDue(\''+l.id+'\')">📅 '+(l.payDay?'מועד תשלום: '+l.payDay+' לכל חודש':'קבע מועד תשלום')+'</button>':'')+
+       '<div class="acts"><button class="btn pri" onclick="openPay(\''+l.id+'\')">רשום תשלום</button><button class="btn dark" onclick="openPlan(\''+l.id+'\')">שנה הסדר</button></div>'+
+       '<button class="btn sec2 full duebtn" onclick="openLoanSheet(\''+l.id+'\')">✏️ עדכון פרטי ההלוואה</button>'+
+       '<button class="more-link" onclick="openLoanSheet(\''+l.id+'\')">העברה לאדם אחר או סגירה ‹</button></div>';
+  });
+  // monthly table for the person
+  var months={};ls.forEach(function(l){calcLoan(l).rows.forEach(function(r){var x=months[r.m]||(months[r.m]={me:0,recv:0,wv:0,acc:0});x.me+=r.me;x.recv+=r.recv;x.wv+=r.wv||0;if(r.mode==='acc')x.acc+=r.fee})});
+  var keys=Object.keys(months).sort().reverse().slice(0,12);
+  if(keys.length){
+    h+='<div class="sec">כל חודש</div><div class="card"><table class="ledger"><thead><tr><th>חודש</th><th>צריך להגיע</th><th>התקבל</th><th>מצב</th></tr></thead><tbody>';
+    keys.forEach(function(k){var x=months[k],st;
+      if(x.me<0.5&&x.acc>0)st='<span class="tag acc">נוסף לקרן '+money(x.acc)+'</span>';
+      else if(x.wv>0.5&&x.recv+x.wv>=x.me-0.5)st='<span class="tag ok">הוסדר</span>';
+      else if(x.recv>=x.me-0.5)st='<span class="tag ok">שולם</span>';
+      else if(k===NOW)st='<span class="tag due">החודש</span>';
+      else st='<span class="tag late">חסר '+money(x.me-x.recv-x.wv)+'</span>';
+      h+='<tr><td class="k">'+mName(k)+'</td><td>'+money(x.me)+'</td><td>'+money(x.recv)+'</td><td>'+st+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  // payments list
+  var pays=[];ls.forEach(function(l,i){(l.payments||[]).forEach(function(x){if(x.note!=='הסדר זמני')pays.push({l:l,i:i,x:x})})});
+  pays.sort(function(a,b){return a.x.date<b.x.date?1:-1});
+  h+='<div class="sec">תשלומים שנרשמו</div><div class="card pay-list">';
+  if(!pays.length)h+='<div class="empty" style="padding:12px">עוד לא נרשמו תשלומים.</div>';
+  pays.forEach(function(o){h+='<div class="row"><div><b>'+money(o.x.amount)+'</b> '+({fee:'עמלה',waive:'ויתור (לא כסף)',todebt:'עבר לחוב בלי עמלה'}[o.x.kind]||'החזר קרן')+'<span>'+esc(o.x.date)+', על '+mName(o.x.month)+', הלוואה '+(o.i+1)+(o.x.note?', '+esc(o.x.note):'')+'</span></div><button class="x" onclick="delPay(\''+o.l.id+'\',\''+o.x.id+'\')" aria-label="מחיקת תשלום">מחק</button></div>'});
+  h+='</div>';
+  if(ls.some(function(l){return !l.free}))h+='<div class="acts" style="grid-template-columns:1fr"><button class="btn dark" onclick="openTemp(\''+pid+'\')">הסדר זמני: הסוכן מתקשה לשלם</button></div>';
+  h+='<div class="acts" style="grid-template-columns:1fr;margin-top:22px"><button class="btn danger" onclick="askDelPerson(\''+pid+'\')">מחק את '+esc(p.name)+' וכל התיק</button></div>';
+  return h;
+}
+/* delete a person with every loan, payment and temporary arrangement of theirs (new app only) */
+function askDelPerson(pid){var p=person(pid),all=D.loans.filter(function(l){return l.personId===pid}),np=0;all.forEach(function(l){np+=(l.payments||[]).length});
+  openSheet('<h2>למחוק את '+esc(p.name)+'?</h2><div class="sub">יימחקו '+esc(p.name)+', '+all.length+' הלוואות ו-'+np+' תשלומים. אי אפשר להחזיר את זה. האפליקציה הישנה לא מושפעת.</div><div class="acts"><button class="btn danger" id="okDel">כן, למחוק הכל</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>');
+  $('okDel').onclick=function(){D.loans=D.loans.filter(function(l){return l.personId!==pid});D.temps=(D.temps||[]).filter(function(x){return x.pid!==pid});D.people=D.people.filter(function(x){return x.id!==pid});closeSheet();save(true);toast('נמחק');go('home')}}
+
+var TM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function thM(m){return TM[+m.slice(5,7)-1]+' '+(+m.slice(0,4)+543)}
+/* temporary arrangement: unpaid fee split into interest-free debt + waiver, lower fee for N months, then back */
+function feeLoans(pid){return loansOf(pid).filter(function(l){return !l.free&&calcLoan(l).per.mode==='pay'})}
+function openTemp(pid){
+  var p=person(pid),ls=feeLoans(pid);
+  if(!ls.length){toast('אין הלוואה בתשלום חודשי');return}
+  var due=0;ls.forEach(function(l){var c=calcLoan(l);due+=Math.max(0,c.cur.me-c.cur.recv-(c.cur.wv||0))});
+  var h='<h2>הסדר זמני ל'+esc(p.name)+'</h2><div class="sub">לסוכן שמתקשה לשלם. אפשר לבטל את ההסדר בלחיצה אחת, וכל מה שהיה יחזור.</div><div class="err" id="fErr"></div>'+
+    '<div class="two"><div class="fl"><label for="tMon">עמלה שלא שולמה, על חודש</label><select id="tMon" onchange="tempPrev(\''+pid+'\')">'+monthOptions(NOW,addM(NOW,-6),7)+'</select></div><div class="fl"><label for="tDue">כמה לא שולם (฿)</label><input id="tDue" inputmode="decimal" value="'+Math.round(due)+'" oninput="tempPrev(\''+pid+'\')"></div></div>'+
+    '<div class="two"><div class="fl"><label for="tDebt">עובר לחוב בלי עמלה (฿)</label><input id="tDebt" inputmode="decimal" value="" oninput="tempPrev(\''+pid+'\')"></div><div class="fl"><label>ויתור (השאר)</label><input id="tWaive" disabled></div></div>'+
+    '<div class="two"><div class="fl"><label for="tFee">עמלה חדשה לחודש (฿)</label><input id="tFee" inputmode="decimal" value="" oninput="tempPrev(\''+pid+'\')"></div><div class="fl"><label for="tN">לכמה חודשים</label><input id="tN" inputmode="numeric" value="4" oninput="tempPrev(\''+pid+'\')"></div></div>'+
+    '<div class="fl"><label for="tFrom">העמלה החדשה מחודש</label><select id="tFrom" onchange="tempPrev(\''+pid+'\')">'+monthOptions(addM(NOW,1),addM(NOW,-1),13)+'</select></div>'+
+    '<div class="prev" id="fPrev"></div><button class="btn pri full" onclick="saveTemp(\''+pid+'\')">שמור הסדר זמני</button>';
+  openSheet(h);tempPrev(pid);
+}
+function tempCalc(pid){
+  var ls=feeLoans(pid),base=0;ls.forEach(function(l){base+=calcLoan(l).principal});
+  var due=num($('tDue').value)||0,debt=num($('tDebt').value)||0,fee=num($('tFee').value),n=parseInt($('tN').value,10),from=$('tFrom').value;
+  return {ls:ls,base:base,due:due,debt:debt,waive:Math.max(0,due-debt),fee:fee,n:n,from:from,end:n>0?addM(from,n):from,mon:$('tMon').value,rate:base>0&&fee>=0?fee/base*100:NaN};
+}
+function tempPrev(pid){var x=tempCalc(pid),p=person(pid);
+  $('tWaive').value=money(x.waive);
+  if(!(x.fee>=0)||!(x.n>0)){$('fPrev').textContent='הזן עמלה חדשה ומספר חודשים.';return}
+  $('fPrev').textContent='על '+mName(x.mon)+': '+money(x.debt)+' עוברים לחוב בלי עמלה (הקופה גדלה בסכום הזה), '+money(x.waive)+' ויתור, והחודש נסגר כמוסדר. מ'+mName(x.from)+' עד סוף '+mName(addM(x.end,-1))+': עמלה '+money(x.fee)+' לחודש, כלומר '+pct(x.rate)+' מקרן של '+money(x.base)+', כולה אליך. מ'+mName(x.end)+' חוזרים התנאים הנוכחיים.'}
+function saveTemp(pid){var x=tempCalc(pid),p=person(pid);
+  if(!(x.due>0)||x.debt<0||x.debt>x.due){$('fErr').textContent='בדוק את הסכום שלא שולם ואת החוב בלי עמלה.';return}
+  if(!(x.fee>=0)||!(x.n>0)||!(x.rate>=0)){$('fErr').textContent='הזן עמלה חדשה ומספר חודשים.';return}
+  var id=uid(),snap={};x.ls.forEach(function(l){snap[l.id]={periods:JSON.parse(JSON.stringify(l.periods||[])),payments:JSON.parse(JSON.stringify(l.payments||[]))}});
+  // settle the unpaid month across loans by their share of that month
+  var parts=x.ls.map(function(l){var r=calcLoan(l).rows.find(function(r){return r.m===x.mon});return r?Math.max(0,r.me-r.recv-(r.wv||0)):0}),tot=parts.reduce(function(a,b){return a+b},0)||1;
+  var today=new Date().toISOString().slice(0,10),leftD=x.debt,leftW=x.waive;
+  x.ls.forEach(function(l,i){var last=i===x.ls.length-1,d=last?leftD:Math.round(x.debt*parts[i]/tot),w=last?leftW:Math.round(x.waive*parts[i]/tot);leftD-=d;leftW-=w;
+    l.payments=l.payments||[];
+    if(d>0)l.payments.push({id:uid(),date:today,month:x.mon,kind:'todebt',amount:d,note:'הסדר זמני'});
+    if(w>0)l.payments.push({id:uid(),date:today,month:x.mon,kind:'waive',amount:w,note:'הסדר זמני'});
+    var ret=JSON.parse(JSON.stringify(periodAt(l,x.end)));delete ret.temp;ret.from=x.end;
+    l.periods=(l.periods||[]).filter(function(q){return q.from<x.from||q.from>x.end});
+    l.periods.push({from:x.from,mode:'pay',rate:Math.round(x.rate*10000)/10000,share:0});l.periods.push(ret);
+    l.periods.sort(function(a,b){return a.from<b.from?-1:1});
+  });
+  var debtId=null;
+  if(x.debt>0){debtId=uid();D.loans.push({id:debtId,personId:pid,principal:x.debt,start:x.mon,term:null,clientRef:'',free:true,note:'עמלה שלא שולמה על '+mName(x.mon)+', עברה לחוב',periods:[{from:x.mon,mode:'pay',rate:0,share:0}],payments:[]})}
+  D.temps=D.temps||[];
+  D.temps.push({id:id,pid:pid,created:today,end:x.end,debtId:debtId,snap:snap,
+    text:'עמלה של '+money(x.due)+' על '+mName(x.mon)+' לא שולמה: '+money(x.debt)+' עברו לחוב בלי עמלה, '+money(x.waive)+' ויתור. מ'+mName(x.from)+' עד סוף '+mName(addM(x.end,-1))+' משלם '+money(x.fee)+' לחודש ('+pct(x.rate)+'). מ'+mName(x.end)+' חוזר לתנאים הקודמים.'});
+  closeSheet();save(true);toast('ההסדר הזמני נשמר');render()}
+function askUndoTemp(id){openSheet('<h2>לבטל את ההסדר הזמני?</h2><div class="sub">האחוזים והתשלומים יחזרו בדיוק למה שהיה לפני ההסדר, והחוב בלי עמלה יימחק. תשלומים שנרשמו אחרי ההסדר יישמרו.</div><div class="acts"><button class="btn danger" id="okDel">כן, לבטל</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>');
+  $('okDel').onclick=function(){var t=(D.temps||[]).find(function(x){return x.id===id});if(!t)return;
+    Object.keys(t.snap).forEach(function(lid){var l=D.loans.find(function(x){return x.id===lid});if(!l)return;var old=t.snap[lid];
+      var oldIds={};old.payments.forEach(function(q){oldIds[q.id]=1});
+      var later=(l.payments||[]).filter(function(q){return !oldIds[q.id]&&q.note!=='הסדר זמני'});
+      l.periods=old.periods;l.payments=old.payments.concat(later)});
+    if(t.debtId)D.loans=D.loans.filter(function(x){return x.id!==t.debtId});
+    D.temps=D.temps.filter(function(x){return x.id!==id});closeSheet();save(true);toast('בוטל, הכל חזר כמו שהיה');render()}}
+function planHtml(l){
+  var ps=(l.periods||[]).slice().sort(function(a,b){return a.from<b.from?-1:1});
+  var cur=periodAt(l,NOW),s='<div class="plan"><b>ההסדר לאורך זמן</b>';
+  ps.forEach(function(x,i){
+    var pv=ps[i-1];if(pv&&pv.mode===x.mode&&+pv.rate===+x.rate&&(x.mode==='acc'||+pv.share===+x.share)&&x!==cur)return;
+    var st=x===cur?'<span class="st now">עכשיו</span>':(x.from>NOW?'<span class="st fut">מתוכנן</span>':'<span class="st past">הסתיים</span>');
+    s+='<div class="step '+x.mode+'"><i></i><div><b>'+mName(x.from)+'</b>'+st+'<span>'+(x.mode==='acc'?'צבירה: '+pct(x.rate)+' לחודש, כל העמלה נוספת לקרן, אין חלוקה':'תשלום כל חודש, '+pct(x.rate)+' לחודש, '+pct(x.share)+' לסוכן')+(i>0?' <button class="x" style="padding:0 4px" onclick="delPeriod(\''+l.id+'\','+i+')">בטל</button>':'')+'</span></div></div>';
+  });
+  return s+'</div>';
+}
+
+/* ================= sheets ================= */
+function openSheet(html){$('sheet').innerHTML='<div class="grab"></div>'+html;$('sheet').hidden=false;$('veil').hidden=false;var f=$('sheet').querySelector('input,select,textarea');if(f&&window.innerWidth>700)f.focus()}
+function closeSheet(){$('sheet').hidden=true;$('veil').hidden=true}
+/* new agent: name (+ phone) → a person card in תיקי סוכנים; loans are added from inside the card */
+function openNewAgent(){openSheet('<h2>סוכן חדש</h2><div class="err" id="fErr"></div><div class="fl"><label for="fNA">שם הסוכן</label><input id="fNA" autocomplete="off"></div><div class="fl"><label for="fNP">טלפון / וואטסאפ (לא חובה)</label><input id="fNP" inputmode="tel" dir="ltr"></div><button class="btn pri full" onclick="saveNewAgent()">צור סוכן</button>')}
+function saveNewAgent(){var n=($('fNA').value||'').trim();if(!n){$('fErr').textContent='חסר שם.';return}
+  var p={id:uid(),name:n},ph=($('fNP').value||'').trim();if(ph)p.phone=ph;D.people.push(p);closeSheet();save(true);toast('הסוכן נוצר');go('p',p.id)}
+async function agNewBook(pid){var p=person(pid);if(!cloud.sb||!cloud.user){toast('צריך חיבור לענן');return}
+  var code=Array.from(crypto.getRandomValues(new Uint8Array(6))).map(function(b){return 'abcdefghjkmnpqrstuvwxyz23456789'[b%31]}).join('');
+  var r=await cloud.sb.from('ag_agents').insert({name:p.name,code:code}).select('id').single();
+  if(r.error){toast('לא נוצר: '+r.error.message);return}
+  agLink(pid,r.data.id)}
+async function openAgBook(pid,force){
+  var p=person(pid);if(!p)return;
+  if(p.ag&&!force)return go('p',pid);
+  if(!cloud.sb||!cloud.user){toast('צריך חיבור לענן כדי לבחור ספר');return}
+  openSheet('<h2>ספר הסוכן של '+esc(p.name)+'</h2><p class="ex">טוען את הספרים…</p>');
+  var r=await cloud.sb.from('ag_agents').select('id,name,user_id,ag_state(data)').order('created_at');
+  if(r.error)r=await cloud.sb.from('ag_agents').select('id,name,user_id').order('created_at');
+  if(r.error){openSheet('<h2>לא נטען</h2><p class="ex">'+esc(r.error.message)+'</p><button class="btn ghost full" onclick="closeSheet()">סגור</button>');return}
+  var taken={};D.people.forEach(function(x){if(x.ag&&x.id!==pid)taken[x.ag]=x.name});
+  var list=(r.data||[]).filter(function(a){return !taken[a.id]});
+  openSheet('<h2>איזה ספר שייך ל'+esc(p.name)+'?</h2><p class="ex" style="text-align:right">בוחרים פעם אחת, ומאז הכפתור פותח את הספר ישר.</p>'+
+    list.map(function(a){var st=a.ag_state,d=st&&(st.data||(st[0]&&st[0].data)),n=d&&d.loans?d.loans.length:null;
+      return '<button class="btn sec2 full" style="margin-bottom:8px" onclick="agLink(\''+pid+'\',\''+a.id+'\')">📒 '+esc(a.name)+(n!=null?' · '+n+' לווים':'')+(a.id===p.ag?' (משויך עכשיו)':'')+'</button>'}).join('')+
+    '<p class="ex" style="text-align:right;margin:10px 0 6px">אין לו ספר עדיין? רק אז:</p><button class="btn ghost full" style="margin-bottom:8px;border:1.5px dashed var(--line)" onclick="agNewBook(\''+pid+'\')">+ ספר חדש וריק ל'+esc(p.name)+'</button>'+
+    '<button class="btn ghost full" onclick="closeSheet()">ביטול</button>');
+}
+function agLink(pid,id){var p=person(pid);p.ag=id;delete AGB[id];BK.pid=null;save(true);closeSheet();if(agLink.inv){agLink.inv=false;return agInvite(pid)}go('p',pid)}
+/* invite: Thai message + the agent's own link, straight into WhatsApp Business on Android */
+async function agInvite(pid){
+  var p=person(pid);if(!p)return;
+  if(!p.ag){agLink.inv=true;return openAgBook(pid)}
+  if(!cloud.sb||!cloud.user){toast('צריך חיבור לענן');return}
+  var r=await cloud.sb.from('ag_agents').select('name,code').eq('id',p.ag).maybeSingle();
+  if(r.error||!r.data){toast('הספר לא נמצא');return}
+  var link=location.origin+'/loan-simulator/agent/?c='+r.data.code;
+  var t=encodeURIComponent('สวัสดี คุณ'+r.data.name+'\nนี่คือสมุดลูกหนี้ของคุณ สำหรับติดตามการจ่ายเงินของลูกหนี้\nเปิดลิงก์นี้ แล้วใส่อีเมลของคุณ:\n'+link);
+  if(/Android/i.test(navigator.userAgent))location.href='intent://send?text='+t+'#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url='+encodeURIComponent('https://wa.me/?text='+t)+';end';
+  else open('https://wa.me/?text='+t,'_blank');
+}
+function monthOptions(sel,from,count){var s='',m=from;for(var i=0;i<count;i++){s+='<option value="'+m+'"'+(m===sel?' selected':'')+'>'+mName(m)+'</option>';m=addM(m,1)}return s}
+function peopleOptions(sel){return D.people.slice().sort(function(a,b){return a.name.localeCompare(b.name,'he')}).map(function(p){return '<option value="'+p.id+'"'+(p.id===sel?' selected':'')+'>'+esc(p.name)+'</option>'}).join('')}
+function pickOpt(b){b.parentNode.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)})}
+function optVal(id){var b=$(id).querySelector('.on');return b?b.dataset.v:null}
+
+/* loan add / edit */
+function openLoanSheet(lid,pid){
+  var l=lid?D.loans.find(function(x){return x.id===lid}):null,per=l?l.periods[0]:{mode:'pay',rate:20,share:25};
+  var h='<h2>'+(l?'עריכת הלוואה':'הלוואה חדשה')+'</h2><div class="sub">'+(l?'כאן מתקנים כל פרט שנרשם לא נכון: סכום, חודש, אחוזים, מועד תשלום ותקופה.':'כסף שנתת לאדם, והתנאים שסיכמתם.')+'</div><div class="err" id="fErr"></div>';
+  h+='<div class="fl"><label for="fP">למי</label><select id="fP" onchange="$(\'fNewWrap\').hidden=this.value!==\'__new\'"><option value="__new">+ אדם חדש</option>'+peopleOptions(l?l.personId:pid)+'</select></div>';
+  h+='<div class="fl" id="fNewWrap"'+((l||pid||D.people.length)?' hidden':'')+'><label for="fNew">שם האדם החדש</label><input id="fNew" autocomplete="off"></div>';
+  h+='<div class="two"><div class="fl"><label for="fAmt">קרן (฿)</label><input id="fAmt" inputmode="decimal" value="'+(l?l.principal:'')+'" oninput="loanPrev()"></div><div class="fl"><label for="fStart">מחודש</label><select id="fStart">'+monthOptions(l?l.start:NOW,addM(NOW,-24),30)+'</select></div></div>';
+  if(l)h+='<div class="sub" style="margin:4px 0 6px">'+(l.periods.length>1?'התנאים כאן הם התנאים מתחילת ההלוואה, לתיקון טעות. שינוי מחודש מסוים עושים ב"שנה הסדר".':'תיקון טעות בתנאים מתקן את ההלוואה מההתחלה.')+'</div>';
+  h+='<div class="fl"><label>מה קורה עם העמלה</label><div class="opts" id="fMode"><button data-v="pay"'+(per.mode!=='acc'?' class="on"':'')+' onclick="pickOpt(this);loanPrev()">תשלום כל חודש<small>הקרן נשארת</small></button><button data-v="acc"'+(per.mode==='acc'?' class="on"':'')+' onclick="pickOpt(this);loanPrev()">צבירה<small>כל העמלה נוספת לקרן</small></button></div></div>';
+  h+='<div class="two"><div class="fl"><label for="fRate">אחוז לחודש</label><input id="fRate" inputmode="decimal" value="'+per.rate+'" oninput="loanPrev()"></div><div class="fl"><label for="fShare">חלק הסוכן %</label><input id="fShare" inputmode="decimal" value="'+per.share+'" oninput="loanPrev()"></div></div>';
+  var dopt='<option value="">לא נקבע</option>';for(var dd=1;dd<=31;dd++)dopt+='<option value="'+dd+'"'+(l&&+l.payDay===dd?' selected':'')+'>'+dd+' לחודש</option>';
+  h+='<div class="fl"><label for="fDueE">מועד תשלום בחודש</label><select id="fDueE">'+dopt+'</select></div>';
+  h+='<div class="two"><div class="fl"><label for="fTerm">תקופה (חודשים)</label><input id="fTerm" inputmode="numeric" value="'+(l&&l.term?l.term:'')+'"></div><div class="fl"><label for="fRef">לקוח רשום (לא חובה)</label><input id="fRef" value="'+esc(l?l.clientRef:'')+'"></div></div>';
+  h+='<div class="fl"><label for="fNote">הערה</label><input id="fNote" value="'+esc(l?l.note:'')+'"></div>';
+  h+='<div class="prev" id="fPrev"></div>';
+  h+='<button class="btn pri full" onclick="saveLoan('+(l?'\''+l.id+'\'':'null')+')">'+(l?'שמור שינויים':'צור הלוואה')+'</button>';
+  if(l)h+='<div class="acts"><button class="btn sec2" onclick="closeLoan(\''+l.id+'\')">סגירת הלוואה (שולמה)</button><button class="btn danger" onclick="askDelLoan(\''+l.id+'\')">מחיקה</button></div>';
+  openSheet(h);
+  $('fP').value=l?l.personId:(pid||'__new');
+  $('fNewWrap').hidden=$('fP').value!=='__new';
+  loanPrev();
+}
+function shareVis(mode){var f=$('fShare');if(f)f.closest('.fl').style.visibility=mode==='acc'?'hidden':''}
+function loanPrev(){var el=$('fPrev');if(!el)return;var a=num($('fAmt').value),r=num($('fRate').value),s=num($('fShare').value),mode=optVal('fMode');shareVis(mode);
+  if(!(a>0)||!(r>=0)){el.textContent='הזן קרן ואחוז כדי לראות חישוב.';return}
+  var fee=a*r/100;el.textContent=mode==='acc'?'כל חודש '+money(fee)+' נוספים לקרן, והקרן גדלה.':'כל חודש '+money(fee)+': אליך '+money(fee*(1-(s||0)/100))+', לסוכן '+money(fee*(s||0)/100)+'.'}
+function saveLoan(lid){
+  var err=$('fErr'),pid=$('fP').value,a=num($('fAmt').value);
+  if(pid==='__new'){var nm=($('fNew').value||'').trim();if(!nm){err.textContent='חסר שם לאדם החדש.';return}var np={id:uid(),name:nm};D.people.push(np);pid=np.id}
+  if(!(a>0)){err.textContent='הקרן צריכה להיות מספר גדול מ-0.';return}
+  var term=num($('fTerm').value),due=+$('fDueE').value;
+  var r=num($('fRate').value),s=num($('fShare').value);if(!(r>=0)||!(s>=0)||s>100){err.textContent='בדוק את האחוזים.';return}
+  if(lid){var l=D.loans.find(function(x){return x.id===lid});l.personId=pid;
+    var p0=l.periods.slice().sort(function(x,y){return x.from<y.from?-1:1})[0];p0.mode=optVal('fMode');p0.rate=r;p0.share=s;
+    if(due)l.payDay=due;else delete l.payDay;l.principal=a;l.start=$('fStart').value;l.term=term>0?term:null;l.clientRef=$('fRef').value.trim();l.note=$('fNote').value.trim();
+    if(l.periods[0].from>l.start)l.periods[0].from=l.start; l.periods.sort(function(x,y){return x.from<y.from?-1:1}); l.periods[0].from=l.start;}
+  else{var nl={id:uid(),personId:pid,principal:a,start:$('fStart').value,term:term>0?term:null,clientRef:$('fRef').value.trim(),note:$('fNote').value.trim(),periods:[{from:$('fStart').value,mode:optVal('fMode'),rate:r,share:s}],payments:[]};if(due)nl.payDay=due;D.loans.push(nl);}
+  closeSheet();save(true);toast(lid?'נשמר':'ההלוואה נוצרה');go('p',pid);
+}
+/* Monthly payment due day (1-31) for loans that pay every month. */
+function openDue(lid){
+  var l=D.loans.find(function(x){return x.id===lid});if(!l)return;
+  var opts='<option value="">בחר יום</option>';for(var d=1;d<=31;d++)opts+='<option value="'+d+'"'+(+l.payDay===d?' selected':'')+'>'+d+' לחודש</option>';
+  openSheet('<h2>מועד תשלום</h2><div class="sub">באיזה יום בחודש התשלום על ההלוואה הזאת צריך להגיע.</div>'+
+    '<div class="fl"><label for="fDue">יום בחודש</label><select id="fDue">'+opts+'</select></div>'+
+    '<button class="btn pri full" onclick="saveDue(\''+lid+'\')">שמור</button>'+
+    (l.payDay?'<div class="acts" style="grid-template-columns:1fr"><button class="btn sec2" onclick="saveDue(\''+lid+'\',true)">הסר מועד</button></div>':''));
+}
+function saveDue(lid,clear){
+  var l=D.loans.find(function(x){return x.id===lid});if(!l)return;
+  var v=clear?0:+$('fDue').value;
+  if(!clear&&!(v>=1&&v<=31)){toast('בחר יום');return}
+  if(v)l.payDay=v;else delete l.payDay;
+  closeSheet();save(true);toast(v?'נשמר: '+v+' לכל חודש':'המועד הוסר');render();
+}
+function closeLoan(lid){var l=D.loans.find(function(x){return x.id===lid});l.closed=new Date().toISOString().slice(0,10);closeSheet();save(true);toast('ההלוואה נסגרה');render()}
+function askDelLoan(lid){openSheet('<h2>למחוק את ההלוואה?</h2><div class="sub">ההלוואה וכל התשלומים שלה יימחקו מהאפליקציה החדשה. האפליקציה הישנה לא מושפעת. אם ההלוואה פשוט שולמה, עדיף "סגירת הלוואה".</div><div class="acts"><button class="btn danger" onclick="delLoan(\''+lid+'\')">כן, למחוק</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>')}
+function delLoan(lid){var l=D.loans.find(function(x){return x.id===lid});D.loans=D.loans.filter(function(x){return x.id!==lid});closeSheet();save(true);toast('נמחק');go('p',l.personId)}
+
+/* arrangement */
+function openPlan(lid){
+  var l=D.loans.find(function(x){return x.id===lid}),cur=periodAt(l,NOW),p=person(l.personId);
+  var h='<h2>שינוי הסדר</h2><div class="sub">הלוואה של '+esc(p.name)+'. ההסדר הקודם נשמר בהיסטוריה.</div><div class="err" id="fErr"></div>'+
+    '<div class="fl"><label>מה קורה עם העמלה</label><div class="opts" id="fMode"><button data-v="pay" class="'+(cur.mode==='acc'?'on':'')+'" onclick="pickOpt(this);planPrev()">תשלום כל חודש<small>הקרן נשארת, משלמים לך</small></button><button data-v="acc" class="'+(cur.mode==='acc'?'':'on')+'" onclick="pickOpt(this);planPrev()">צבירה<small>כל העמלה נוספת לקרן</small></button></div></div>'+
+    '<div class="fl"><label for="fFrom">החל מחודש</label><select id="fFrom" onchange="planPrev()">'+monthOptions(addM(NOW,1)>l.start?addM(NOW,1):l.start,addM(NOW,-3)>l.start?addM(NOW,-3):l.start,18)+'</select></div>'+
+    '<div class="two"><div class="fl"><label for="fRate">אחוז לחודש</label><input id="fRate" inputmode="decimal" value="'+cur.rate+'" oninput="planPrev()"></div><div class="fl"><label for="fShare">חלק הסוכן %</label><input id="fShare" inputmode="decimal" value="'+cur.share+'" oninput="planPrev()"></div></div>'+
+    '<div class="prev" id="fPrev"></div><button class="btn pri full" onclick="savePlan(\''+lid+'\')">שמור הסדר חדש</button>';
+  openSheet(h);planPrev();
+}
+function planPrev(){var f=$('fFrom').value,mode=optVal('fMode'),r=$('fRate').value,s=$('fShare').value;shareVis(mode);
+  $('fPrev').textContent='עד סוף '+mName(addM(f,-1))+' נשאר ההסדר הנוכחי. מ'+mName(f)+': '+(mode==='acc'?'כל העמלה ('+r+'% לחודש) נוספת לקרן ולא משולמת.':'הקרן נשארת קבועה, '+r+'% לחודש, '+s+'% לסוכן והשאר אליך.')+' מה שכבר נצבר נשאר בקרן.'}
+function savePlan(lid){var l=D.loans.find(function(x){return x.id===lid}),f=$('fFrom').value,r=num($('fRate').value),s=num($('fShare').value);
+  if(!(r>=0)||!(s>=0)||s>100){$('fErr').textContent='בדוק את האחוזים.';return}
+  if(f<l.start){$('fErr').textContent='החודש לפני תחילת ההלוואה.';return}
+  var m=optVal('fMode'),before=l.periods.filter(function(x){return x.from<f}).sort(function(a,b){return a.from<b.from?-1:1}).pop();
+  if(before&&before.mode===m&&+before.rate===r&&(m==='acc'||+before.share===s)){$('fErr').textContent='זה בדיוק ההסדר שכבר קיים בחודש הזה. בחר הסדר אחר או חודש אחר.';return}
+  l.periods=l.periods.filter(function(x){return x.from!==f});l.periods.push({from:f,mode:optVal('fMode'),rate:r,share:s});l.periods.sort(function(a,b){return a.from<b.from?-1:1});
+  closeSheet();save(true);toast('ההסדר נשמר');render()}
+function delPeriod(lid,i){var l=D.loans.find(function(x){return x.id===lid}),ps=l.periods.slice().sort(function(a,b){return a.from<b.from?-1:1});if(i<1)return;var rm=ps[i];
+  openSheet('<h2>לבטל את ההסדר מ'+mName(rm.from)+'?</h2><div class="sub">ההסדר הקודם ימשיך גם בחודשים האלה.</div><div class="acts"><button class="btn danger" id="okDel">כן, לבטל</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>');
+  $('okDel').onclick=function(){l.periods=l.periods.filter(function(x){return x!==rm});closeSheet();save(true);toast('בוטל');render()}}
+
+/* payments */
+function openPay(lid){
+  var l=D.loans.find(function(x){return x.id===lid}),c=calcLoan(l),p=person(l.personId);
+  var h='<h2>רישום תשלום</h2><div class="sub">'+esc(p.name)+'. צפוי ממנו החודש: '+money(c.cur.me)+'.</div><div class="err" id="fErr"></div>'+
+    '<div class="fl"><label>סוג</label><div class="opts" id="fKind"><button data-v="fee" class="'+(l.free?'':'on')+'" onclick="pickOpt(this)">עמלה<small>החלק שמגיע לך</small></button><button data-v="principal" class="'+(l.free?'on':'')+'" onclick="pickOpt(this)">החזר קרן<small>מקטין את הקרן</small></button><button data-v="waive" onclick="pickOpt(this)">ויתור<small>נחשב שולם, בלי כסף</small></button></div></div>'+
+    '<div class="two"><div class="fl"><label for="fAmt">סכום (฿)</label><input id="fAmt" inputmode="decimal" value="'+(!l.free&&c.cur.me>0?Math.round(c.cur.me):'')+'"></div><div class="fl"><label for="fMon">על חודש</label><select id="fMon">'+monthOptions(NOW,l.start<addM(NOW,-12)?addM(NOW,-12):l.start,24)+'</select></div></div>'+
+    '<div class="two"><div class="fl"><label for="fDate">תאריך</label><input id="fDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div><div class="fl"><label for="fNote">הערה</label><input id="fNote"></div></div>'+
+    '<button class="btn pri full" onclick="savePay(\''+lid+'\')">שמור תשלום</button>';
+  openSheet(h);
+}
+function savePay(lid){var l=D.loans.find(function(x){return x.id===lid}),a=num($('fAmt').value);if(!(a>0)){$('fErr').textContent='הסכום צריך להיות גדול מ-0.';return}
+  l.payments=l.payments||[];l.payments.push({id:uid(),date:$('fDate').value||new Date().toISOString().slice(0,10),month:$('fMon').value,kind:optVal('fKind'),amount:a,note:$('fNote').value.trim()});
+  closeSheet();save(true);toast('התשלום נרשם');render()}
+function delPay(lid,pid){openSheet('<h2>למחוק את התשלום?</h2><div class="acts"><button class="btn danger" id="okDel">כן, למחוק</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>');
+  $('okDel').onclick=function(){var l=D.loans.find(function(x){return x.id===lid});l.payments=l.payments.filter(function(x){return x.id!==pid});closeSheet();save(true);toast('נמחק');render()}}
+
+/* person edit */
+function openPerson(pid){var p=person(pid);
+  openSheet('<h2>פרטי אדם</h2><div class="err" id="fErr"></div><div class="fl"><label for="fName">שם</label><input id="fName" value="'+esc(p.name)+'"></div>'+
+    '<div class="fl"><label for="fPhone">טלפון / וואטסאפ</label><input id="fPhone" inputmode="tel" dir="ltr" value="'+esc(p.phone||'')+'"></div>'+
+    '<div class="fl"><label for="fAddr">כתובת</label><input id="fAddr" value="'+esc(p.addr||'')+'"></div><div class="fl"><label for="fNote">הערה</label><input id="fNote" value="'+esc(p.note)+'"></div>'+
+    '<div class="fl"><label for="fMerge">איחוד עם אדם אחר (אותו אדם נרשם פעמיים)</label><select id="fMerge"><option value="">לא לאחד</option>'+D.people.filter(function(x){return x.id!==pid}).map(function(x){return '<option value="'+x.id+'">להעביר את כל ההלוואות של '+esc(x.name)+' לכאן</option>'}).join('')+'</select></div>'+
+    '<button class="btn pri full" onclick="savePerson(\''+pid+'\')">שמור</button>')}
+function savePerson(pid){var p=person(pid),nm=$('fName').value.trim();if(!nm){$('fErr').textContent='חסר שם.';return}p.name=nm;p.note=$('fNote').value.trim();
+  var ph=$('fPhone').value.trim(),ad=$('fAddr').value.trim();if(ph)p.phone=ph;else delete p.phone;if(ad)p.addr=ad;else delete p.addr;
+  var m=$('fMerge').value;if(m){D.loans.forEach(function(l){if(l.personId===m)l.personId=pid});D.people=D.people.filter(function(x){return x.id!==m})}
+  closeSheet();save(true);toast(m?'אוחד ונשמר':'נשמר');render()}
+
+/* ================= more / settings ================= */
+function renderMore(){
+  var h='<div class="top"><div><small>הגדרות</small><h1>עוד</h1></div>'+syncBadge()+'</div>';
+  h+='<div class="sec">ענן</div><div class="card set">';
+  if(cloud.user)h+='<div class="row"><div><b>מחובר</b><span>'+esc(cloud.user.email||'')+(cloud.last?', נשמר '+cloud.last:'')+'</span></div><button class="btn sec2" onclick="cloudOut()">התנתק</button></div>';
+  else h+='<div class="row"><div><b>הנתונים שמורים רק בטלפון</b><span>כדי שלא יאבדו, מתחברים לענן עם מייל.</span></div><button class="btn pri" onclick="openCloud()">חיבור</button></div>';
+  if(cloud.msg)h+='<div class="row"><div><span style="color:var(--red)">'+esc(cloud.msg)+'</span></div></div>';
+  h+='</div>';
+  h+='<div class="sec">נתונים</div><div class="card set">'+
+     '<button class="row" onclick="openImport()"><div><b>העתקה מהאפליקציה הישנה</b><span>קורא בלבד. הישנה לא משתנה.</span></div><span class="chev">‹</span></button>'+
+     '<button class="row" onclick="openExport()"><div><b>גיבוי ידני</b><span>כל הנתונים כטקסט להעתקה ושמירה.</span></div><span class="chev">‹</span></button>'+
+     '<button class="row" onclick="openRestore()"><div><b>שחזור מגיבוי</b><span>מחליף את הנתונים בטלפון בגיבוי שהדבקת.</span></div><span class="chev">‹</span></button></div>';
+  h+='<div class="sec">אבטחה</div><div class="card set">'+
+     (bioId()?'<div class="row"><div><b>כניסה בטביעת אצבע פעילה</b><span>בכל פתיחה של האפליקציה בטלפון הזה.</span></div><button class="btn sec2" onclick="bioOff()">כבה</button></div><button class="row" onclick="lockNow()"><div><b>נעל עכשיו</b></div><span class="chev">‹</span></button>'
+       :'<button class="row" onclick="bioRegister()"><div><b>הפעלת כניסה בטביעת אצבע</b><span>האפליקציה תיפתח רק אחרי טביעת האצבע שלך.</span></div><span class="chev">‹</span></button>')+'</div>';
+  h+='<p class="ex">ידידים, גרסה חדשה. נפרדת לגמרי מהאפליקציה הישנה: אחסון אחר, ענן אחר, בלי קוד משותף.</p>';
+  $('view').innerHTML=h;
+}
+function openExport(){openSheet('<h2>גיבוי ידני</h2><div class="sub">לחץ "העתק" ושמור את הטקסט במקום בטוח, למשל בהודעה לעצמך.</div><div class="fl"><textarea id="fTxt" readonly>'+esc(JSON.stringify(D))+'</textarea></div><button class="btn pri full" onclick="copyTxt()">העתק</button>')}
+function copyTxt(){var t=$('fTxt');t.select();var ok=function(){toast('הועתק')};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(ok,function(){document.execCommand('copy');ok()});else{document.execCommand('copy');ok()}}
+function openRestore(){openSheet('<h2>שחזור מגיבוי</h2><div class="sub">הדבק גיבוי שנשמר מהאפליקציה החדשה. הנתונים בטלפון יוחלפו בו.</div><div class="err" id="fErr"></div><div class="fl"><textarea id="fTxt" placeholder="הדבק כאן"></textarea></div><button class="btn danger full" onclick="doRestore()">שחזר</button>')}
+function doRestore(){try{var x=JSON.parse($('fTxt').value);if(!x||!Array.isArray(x.people)||!Array.isArray(x.loans))throw 0;D=x;closeSheet();save(true);toast('שוחזר');go('home')}catch(e){$('fErr').textContent='זה לא נראה כמו גיבוי של האפליקציה החדשה.'}}
+
+/* import from old app (read only: the user pastes the old "show backup" text) */
+function openImport(){openSheet('<h2>העתקה מהאפליקציה הישנה</h2><div class="sub">באפליקציה הישנה: גיבוי ושחזור, ואז "הצג נתוני גיבוי". מסמנים הכול, מעתיקים ומדביקים כאן. הישנה לא משתנה בכלל.</div><div class="err" id="fErr"></div><div class="fl"><textarea id="fTxt" placeholder="הדבק כאן"></textarea></div><div class="prev" id="fPrev" hidden></div><button class="btn pri full" id="impBtn" onclick="previewImport()">בדיקה לפני העתקה</button>')}
+var IMP=null;
+function convertOld(x){
+  if(!x||!Array.isArray(x.agents))throw new Error('bad');
+  var people=[],loans=[];
+  x.agents.forEach(function(a){
+    var p={id:uid(),name:String(a.name||'ללא שם').trim()};people.push(p);
+    var fs=(a.feeSettings||[]).filter(function(s){return s.scope!=='month'}).slice(-1)[0],mode=fs&&fs.mode==='accumulate'?'acc':'pay';
+    (a.clients||[]).forEach(function(c){
+      var paid=(c.repayments||[]).reduce(function(s,r){return s+(+r.amount||0)},0),bal=Math.max(0,(+c.amount||0)-paid);
+      if(bal<=0)return;
+      var rate=(c.feeRate===null||c.feeRate===undefined||c.feeRate==='')?(+a.monthlyFee||0):(+c.feeRate||0);
+      if(c.feeType==='daily')rate=rate*30.44;
+      if(c.feeType==='fixed')rate=bal>0?((+c.fixedFee||0)/Math.max(1,+c.termDays||90)*30.44)/bal*100:0;
+      loans.push({id:uid(),personId:p.id,principal:bal,start:NOW,term:+c.months||null,clientRef:String(c.name||''),note:paid>0?'יובא מהישנה. שולם בעבר '+money(paid)+' מהקרן המקורית '+money(c.amount):'יובא מהאפליקציה הישנה',
+        periods:[{from:NOW,mode:mode,rate:Math.round(rate*100)/100,share:+a.agentShare||0}],payments:[]});
+    });
+  });
+  return {v:1,rev:0,updated:null,people:people,loans:loans};
+}
+function previewImport(){
+  try{IMP=convertOld(JSON.parse($('fTxt').value))}catch(e){$('fErr').textContent='הטקסט לא נראה כמו הגיבוי של האפליקציה הישנה. ודא שהעתקת הכול, מהסוגר הראשון עד האחרון.';return}
+  $('fErr').textContent='';var tot=IMP.loans.reduce(function(s,l){return s+l.principal},0);
+  var el=$('fPrev');el.hidden=false;el.innerHTML='נמצאו '+IMP.people.length+' אנשים ו-'+IMP.loans.length+' הלוואות, סך קרן '+money(tot)+'.'+(D.people.length?'<br><b>שים לב:</b> זה יחליף את מה שכבר יש באפליקציה החדשה.':'')+'<br>כל ההלוואות יתחילו מ'+mName(NOW)+'. אחרי ההעתקה אפשר לאחד אנשים שנרשמו פעמיים ולקבוע הסדר צבירה למי שצריך.';
+  var b=$('impBtn');b.textContent='העתק לאפליקציה החדשה';b.onclick=function(){D=IMP;IMP=null;closeSheet();save(true);toast('הנתונים הועתקו');go('home')};
+}
+
+/* ================= fingerprint lock (device biometrics via passkey; nothing secret is stored) ================= */
+var FINGER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 11v3a7 7 0 0 1-1.5 4.3"/><path d="M8.5 8.6A4 4 0 0 1 16 11v2.5"/><path d="M5.5 15.5A10 10 0 0 0 6 11a6 6 0 0 1 9-5.2"/><path d="M18 9.5c.3.5.5 1 .6 1.5.2 1.9 0 3.8-.6 5.6"/><path d="M15.5 17.5a11 11 0 0 1-1.3 3"/></svg>';
+function b64u(buf){return btoa(String.fromCharCode.apply(null,new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function fromB64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+function bioOK(){return !!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext)}
+function bioId(){return lsGet(PINKEY)}
+async function bioRegister(){
+  if(!bioOK()){toast('הדפדפן הזה לא תומך בטביעת אצבע');return}
+  try{
+    var cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'ידידים',id:location.hostname},
+      user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'yedidim',displayName:'ידידים'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
+    lsSet(PINKEY,b64u(cred.rawId));try{sessionStorage.setItem(UNLOCK,'1')}catch(e){}toast('טביעת האצבע הופעלה');render();
+  }catch(e){toast('ההפעלה בוטלה או נכשלה')}
+}
+async function bioUnlock(){
+  var id=bioId();if(!id)return;var msg=document.querySelector('#lock .msg');if(msg)msg.textContent='';
+  try{
+    var ok=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,allowCredentials:[{type:'public-key',id:fromB64u(id)}],userVerification:'required',timeout:60000}});
+    if(ok){try{sessionStorage.setItem(UNLOCK,'1')}catch(e){}$('lock').hidden=true}
+  }catch(e){if(msg)msg.textContent='לא זוהה. גע שוב בכפתור.'}
+}
+// decoy: only a picture of 5 rings; tapping ring centers 2 → 3 → 4 (within 5s) opens the fingerprint
+var RING_SEQ=[2,3,4],ringStep=0,ringT=0;
+function drawRings(){
+  var L=$('lock');L.classList.add('rg');
+  var C=[[70,80,'#2F5E8C'],[170,80,'#13251E'],[270,80,'#C23B2A'],[120,128,'#F2B134'],[220,128,'#0E5A43']],g='',h='';
+  C.forEach(function(c,i){g+='<circle cx="'+c[0]+'" cy="'+c[1]+'" r="44" stroke="'+c[2]+'"/>';h+='<circle class="hit" cx="'+c[0]+'" cy="'+(i>2?c[1]+6:c[1])+'" r="22" onclick="ringTap('+(i+1)+')"/>'});
+  L.innerHTML='<div class="sp-t" dir="ltr">Rings Sport</div><div class="sp-s" dir="ltr">Live scores, fixtures and results</div>'+
+    '<svg viewBox="0 0 340 210" role="img" aria-label="Rings"><g fill="none" stroke-width="9">'+g+'</g>'+h+'</svg>'+
+    '<div class="sp-l" dir="ltr"><i></i>Updating today\'s matches…</div>';
+}
+function ringTap(i){
+  clearTimeout(ringT);ringT=setTimeout(function(){ringStep=0},5000);
+  if(i===RING_SEQ[ringStep])ringStep++;else ringStep=(i===RING_SEQ[0])?1:0;
+  if(ringStep===RING_SEQ.length){ringStep=0;clearTimeout(ringT);drawLock();bioUnlock()}
+}
+function drawLock(){
+  $('lock').classList.remove('rg');
+  $('lock').innerHTML='<div class="mark">ידי<span>דים</span></div><p>גע בטביעת האצבע כדי להיכנס</p><button class="finger" onclick="bioUnlock()" aria-label="כניסה בטביעת אצבע">'+FINGER+'</button><div class="msg"></div><button class="help" onclick="bioHelp()">טביעת האצבע לא עובדת?</button>';
+}
+function bioHelp(){
+  $('lock').innerHTML='<div class="mark">ידי<span>דים</span></div><p style="max-width:330px;line-height:1.6">אפשר להסיר את הנעילה מהטלפון הזה. כדי שאף אחד אחר לא יוכל לעשות את זה ולראות נתונים, ההעתק שבטלפון יימחק. הנתונים לא הולכים לאיבוד: הם בענן, וחוזרים אחרי כניסה עם המייל שלך.</p>'+
+    '<button class="btn danger" style="margin-top:18px" onclick="bioReset()">הסר נעילה ומחק את ההעתק בטלפון</button><button class="help" onclick="drawLock()">חזרה</button>';
+}
+function bioReset(){try{localStorage.removeItem(KEY);localStorage.removeItem(PINKEY);localStorage.removeItem('yd2.auth')}catch(e){}D=blank();$('lock').hidden=true;go('more');toast('הנעילה הוסרה. התחבר לענן כדי להחזיר את הנתונים.')}
+function bioOff(){try{localStorage.removeItem(PINKEY)}catch(e){}toast('טביעת האצבע כובתה');render()}
+// lock again when the app comes back after more than a minute in the background
+var hiddenAt=0;
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
+  if(hiddenAt&&Date.now()-hiddenAt>60000&&bioId())lockNow();
+});
+function lockNow(){try{sessionStorage.removeItem(UNLOCK)}catch(e){}checkLock()}
+function checkLock(){var u=null;try{u=sessionStorage.getItem(UNLOCK)}catch(e){}if(bioId()&&!u){$('lock').hidden=false;ringStep=0;drawRings()}}
+
+/* ================= cloud (own table, own auth storage key) ================= */
+var CLOUD_URL='https://ayqzwlvgxupbxhvrnrke.supabase.co';
+var CLOUD_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5cXp3bHZneHVwYnhodnJucmtlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMTQxNzksImV4cCI6MjEwNjU5MDE3OX0.jtWagMsm0w4DVQ9ZGO43y9myP3yOcUpN3au-gpuvdQg'; /* public anon key: safe only because the table is locked to its owner */
+var TABLE='yd_state';
+var cloud={sb:null,user:null,state:'local',last:null,msg:'',timer:null};
+function cloudInit(){
+  if(!window.supabase)return;
+  cloud.sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{auth:{storageKey:'yd2.auth',persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
+  cloud.sb.auth.onAuthStateChange(function(ev,session){cloud.user=session?session.user:null;if(cloud.user){cloudPull()}else{cloud.state='local';render()}});
+  // app resumed from the background: fetch what changed on another device
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&cloud.user&&cloud.state!=='busy'&&$('sheet').hidden)cloudPull()});
+}
+function openCloud(){openSheet('<h2>חיבור לענן</h2><div class="sub">נשלח אליך קישור כניסה למייל. פותחים אותו בטלפון הזה, והנתונים נשמרים בענן ולא יאבדו.</div><div class="err" id="fErr"></div><div class="fl"><label for="fMail">מייל</label><input id="fMail" type="email" inputmode="email" autocomplete="email"></div><button class="btn pri full" id="mailBtn" onclick="sendLink()">שלח לי קישור</button>')}
+async function sendLink(){var m=($('fMail').value||'').trim();if(!/^\S+@\S+\.\S+$/.test(m)){$('fErr').textContent='המייל לא נראה תקין.';return}
+  if(!cloud.sb){$('fErr').textContent='אין חיבור לאינטרנט כרגע.';return}
+  $('mailBtn').textContent='שולח…';var r=await cloud.sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:false}});
+  if(r.error){$('fErr').textContent='השליחה נכשלה: '+r.error.message;$('mailBtn').textContent='שלח לי קישור';return}
+  $('sheet').innerHTML='<div class="grab"></div><h2>נשלח</h2><div class="sub">פתח את המייל בטלפון הזה ולחץ על הקישור. האפליקציה תיפתח מחוברת.</div><button class="btn pri full" onclick="closeSheet()">סגור</button>'}
+async function cloudOut(){if(cloud.sb)await cloud.sb.auth.signOut({scope:'local'});cloud.user=null;cloud.state='local';render()}
+async function cloudPull(){
+  cloud.state='busy';cloud.msg='';render();
+  var r=await cloud.sb.from(TABLE).select('data,rev,updated_at').eq('owner_id',cloud.user.id).maybeSingle();
+  if(r.error){cloud.state='err';cloud.msg=r.error.code==='42P01'||/does not exist|schema cache/i.test(r.error.message)?'הענן של האפליקציה החדשה עוד לא הוגדר. נגדיר אותו יחד.':'קריאה מהענן נכשלה: '+r.error.message;return render()}
+  if(DRY&&r.data&&r.data.data&&!cloudPull.dryDone){cloudPull.dryDone=1;D=r.data.data;D.rev=0;lsSet(KEY,JSON.stringify(D));cloud.base=+r.data.rev||0;cloud.state='ok';return render()}
+  if(r.data&&r.data.data&&(+r.data.rev||0)>(+D.rev||0)){D=r.data.data;lsSet(KEY,JSON.stringify(D));cloud.base=+r.data.rev||0;toast('נטען מהענן')}
+  else if(!r.data||(+D.rev||0)>(+r.data.rev||0)){cloud.base=r.data?+r.data.rev||0:0;await cloudPush()}
+  else cloud.base=+r.data.rev||0;
+  cloud.state='ok';cloud.last=new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});render();
+}
+function cloudQueue(){if(!cloud.user)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(cloudPush,800)}
+async function cloudPush(){
+  if(!cloud.user||!cloud.sb)return;
+  if(DRY){cloud.state='ok';return} /* test mode: never write to the cloud */
+  cloud.state='busy';
+  // never overwrite newer data saved from another device
+  var chk=await cloud.sb.from(TABLE).select('data,rev').eq('owner_id',cloud.user.id).maybeSingle();
+  if(chk.data&&cloud.base!=null&&(+chk.data.rev||0)>cloud.base){D=chk.data.data;lsSet(KEY,JSON.stringify(D));cloud.base=+chk.data.rev||0;cloud.state='ok';if(!$('sheet').hidden)closeSheet();render();
+    openSheet('<h2>נטענו נתונים חדשים</h2><div class="sub">בזמן שהאפליקציה הייתה פתוחה כאן, הנתונים עודכנו ממכשיר אחר. הם נטענו עכשיו. השינוי האחרון שעשית כאן לא נשמר, אז עשה אותו שוב.</div><button class="btn pri full" onclick="closeSheet()">הבנתי</button>');return}
+  var r=await cloud.sb.from(TABLE).upsert({owner_id:cloud.user.id,data:D,rev:D.rev||0,updated_at:new Date().toISOString()},{onConflict:'owner_id'});
+  if(r.error){cloud.state='err';cloud.msg='שמירה בענן נכשלה: '+r.error.message}else{cloud.state='ok';cloud.base=D.rev||0;cloud.msg='';cloud.last=new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}
+  if(route.v!=='p'||$('sheet').hidden)render();
+}
+
+/* ================= potential clients (cloud only, manager account) ================= */
+var LD={inv:[],apps:[],loaded:false,err:''};
+var APPLY_URL='https://eldad64-prog.github.io/loan-simulator/yedidim/apply/?c=';
+var DOCS_EXTRA=[['payslip3','תלושים 3 חודשים'],['lease','חוזה שכירות'],['g_id','תעודת זהות של הערב'],['g_payslip','תלוש של הערב'],['car','רישום רכב'],['bill','חשבון חשמל']];
+var DOC_HE={id:'תעודת זהות',bank:'דפי בנק 6 חודשים',payslip:'תלוש אחרון',biz:'רישום עסק',payslip3:'תלושים 3 חודשים',lease:'חוזה שכירות',g_id:'תעודת זהות של הערב',g_payslip:'תלוש של הערב',car:'רישום רכב',bill:'חשבון חשמל'};
+var LOAN_HE={type:{bank:'בנק',card:'כרטיס אשראי',car:'מימון רכב',person:'אדם פרטי',group:'קבוצת חיסכון',other:'אחר'},method:{bank:'העברה / הוראת קבע בבנק',cash:'מזומן',other:'אחר'}};
+function docHe(k,A){if(k.indexOf('other:')===0)return k.slice(6);var m=/^loan(\d+)$/.exec(k);if(m){var l=((A&&A.loans)||[])[m[1]-1]||{};return 'מסמך הלוואה '+m[1]+(l.type?' ('+LOAN_HE.type[l.type]+')':'')}return DOC_HE[k]||k}
+function loanLine(l){return (LOAN_HE.type[l.type]||'—')+', '+money(l.pay)+' בחודש, משלם ב'+(l.method==='other'?'דרך אחרת: '+(l.methodOther||''):(LOAN_HE.method[l.method]||'—'))}
+var HE={purpose:{biz:'עסק',car:'רכב',debt:'חוב אחר',family:'משפחה',other:'אחר'},source:{salary:'משכורת',self:'עסק שלו',other:'אחר'},
+  scen1:{save:'יש חיסכון',cut:'יצמצם הוצאות',ask:'יבקש ממישהו',unsure:'לא בטוח'},scen2:{notify:'יודיע מראש',delay:'יבקש דחייה',wait:'יחכה שיעבור'},
+  guarantor:{biz:'בעל עסק',two:'שני עובדים עם תלוש',none:'אין'},yn:{yes:'כן',no:'לא',unk:'לא ידוע'}};
+function nz(v){var n=num(v);return isFinite(n)?n:null}
+function gapPct(a,b){if(a==null||b==null)return null;if(a===0&&b===0)return 0;var base=Math.max(Math.abs(a),Math.abs(b));return base?Math.abs(a-b)/base*100:0}
+
+async function leadsLoad(){
+  if(!cloud.user||!cloud.sb){LD.err='login';return}
+  var a=await cloud.sb.from('yd_invites').select('*').order('created_at',{ascending:false});
+  var b=await cloud.sb.from('yd_apps').select('*');
+  if(a.error||b.error){LD.err=(a.error||b.error).message;return}
+  LD.inv=a.data||[];LD.apps=b.data||[];LD.loaded=true;LD.err='';
+}
+function appOf(code){return LD.apps.find(function(x){return x.invite_code===code})}
+
+/* score: 40 reliability, 35 repayment, 25 stability; guarantor rule decides first */
+function scoreOf(inv,app){
+  var A=(app&&app.answers)||{},S=(app&&app.signals)||{},R=(app&&app.review)||{},K=inv.talk||{},why=[];
+  var rel=0,rep=0,sta=0,partial=false;
+  // talk vs questionnaire
+  var gaps=0,cmp=0;
+  [['income','הכנסה'],['debts','חובות בחודש'],['amount','סכום']].forEach(function(f){var a=nz(K[f[0]]),b=nz(A[f[0]]);if(a==null||b==null)return;cmp++;if(gapPct(a,b)>=10){gaps++;why.push(['m',0,f[1]+': בשיחה '+money(a)+', בשאלון '+money(b),'פער של '+Math.round(gapPct(a,b))+'%'])}});
+  function yr(v){var y=nz(v);return y!=null&&y>2400?y-543:y}
+  if(nz(K.months)!=null&&nz(A.months)!=null){cmp++;if(nz(K.months)!==nz(A.months)){gaps++;why.push(['m',0,'חודשים: בשיחה '+K.months+', בשאלון '+A.months,''])}}
+  if(K.purpose&&A.purpose){cmp++;if(K.purpose!==A.purpose){gaps++;why.push(['m',0,'מטרה: בשיחה "'+HE.purpose[K.purpose]+'", בשאלון "'+HE.purpose[A.purpose]+'"',''])}}
+  if(nz(K.payDay)!=null&&nz(A.payDay)!=null){cmp++;if(Math.abs(nz(K.payDay)-nz(A.payDay))>2){gaps++;why.push(['m',0,'יום משכורת: בשיחה '+K.payDay+', בשאלון '+A.payDay,''])}}
+  if(yr(K.startYear)!=null&&yr(A.startYear)!=null){cmp++;if(yr(K.startYear)!==yr(A.startYear)){gaps++;why.push(['m',0,'שנת התחלה: בשיחה '+K.startYear+', בשאלון '+A.startYear,''])}}
+  if(K.privateLoan==='yes'||K.privateLoan==='no'){if(A.privateLoan){cmp++;if(K.privateLoan!==A.privateLoan){gaps++;why.push(['m',0,'הלוואה פרטית: בשיחה "'+HE.yn[K.privateLoan]+'", בשאלון "'+HE.yn[A.privateLoan]+'"',''])}}}
+  if(K.guarantor&&A.guarantor){cmp++;if(K.guarantor!==A.guarantor){gaps++;why.push(['m',0,'ערב: בשיחה "'+HE.guarantor[K.guarantor]+'", בשאלון "'+HE.guarantor[A.guarantor]+'"',''])}}
+  var p1=!cmp?0:(gaps===0?12:(gaps===1?6:0));rel+=p1;
+  if(!cmp){partial=true;why.push(['z',0,'אין סיכום שיחה להשוואה','השיחה מול השאלון לא נבדקה'])}else why.push([p1>=12?'p':'m',p1,'השיחה מול השאלון',gaps?gaps+(gaps===1?' פער':' פערים'):'הכול תואם']);
+  // questionnaire vs bank
+  var inc=nz(A.income),bank=nz(R.bankIncome);
+  if(bank==null){partial=true;why.push(['z',0,'השאלון מול הבנק','עוד לא הקלדת הכנסה מדפי הבנק'])}
+  else{var g=gapPct(inc,bank),p2=g<10?12:(g<=30?6:0);rel+=p2;why.push([p2>=12?'p':'m',p2,'הכנסה: בשאלון '+money(inc)+', בבנק '+money(bank),'פער של '+Math.round(g)+'%'])}
+  // control question
+  var wk=nz(A.weekly);
+  if(wk!=null&&inc!=null){var g3=gapPct(inc,wk*4.3),p3=g3<10?12:(g3<=30?6:0);rel+=p3;why.push([p3>=12?'p':'m',p3,'שאלת הביקורת','בחודש '+money(inc)+', בשבוע '+money(wk)+' שזה כ-'+money(wk*4.3)+' בחודש'])}
+  // salary day
+  var pd=nz(A.payDay),bpd=nz(R.bankPayDay);
+  if(A.source&&A.source!=='salary'){rel+=4;why.push(['p',4,'יום משכורת','לא נשאל, אין לו משכורת ('+HE.source[A.source]+')'])}
+  else if(bpd==null){partial=true;why.push(['z',0,'יום המשכורת מול הבנק','עוד לא הקלדת יום משכורת מהבנק'])}
+  else{var ok=pd!=null&&Math.abs(pd-bpd)<=2;rel+=ok?4:0;why.push([ok?'p':'m',ok?4:0,'יום משכורת: בשאלון '+(pd||'—')+', בבנק '+bpd,''])}
+  // quiet signals
+  if(S.seconds&&S.seconds<90){rel-=2;why.push(['m',-2,'מילא מהר מאוד',Math.round(S.seconds)+' שניות'])}
+  if((S.incomeChanges||0)>1){rel-=2;why.push(['m',-2,'שינה את תשובת ההכנסה '+S.incomeChanges+' פעמים',''])}
+  rel=Math.max(0,Math.min(40,rel));
+  // repayment
+  var amt=nz(A.amount),mo=nz(A.months)||12,rate=nz(R.rate);if(rate==null)rate=20;
+  var pay=amt!=null?amt*rate/100+amt/mo:null,debt=(nz(A.debts)||0)+(A.privateLoan==='yes'?(nz(A.privateAmt)||0):0),base=bank!=null?bank:inc;
+  if(pay!=null&&base){var ratio=(pay+debt)/base*100;rep=ratio<=30?35:ratio<=40?25:ratio<=50?15:ratio<=60?8:0;why.push([rep>=25?'p':'m',rep,'ההחזרים לוקחים '+Math.round(ratio)+'% מההכנסה',money(pay)+' בחודש להלוואה ('+rate+'% + קרן), ועוד '+money(debt)+' חובות, מתוך '+money(base)])}
+  if(A.privateLoan==='yes'){rep=Math.max(0,rep-5);why.push(['m',-5,'יש הלוואה פרטית או מקבוצה',''])}
+  // stability
+  var y=nz(A.startYear);if(y!=null&&y>2400)y-=543;var yrs=y!=null?new Date().getFullYear()-y:null;
+  if(yrs!=null){var p6=yrs>=3?10:yrs>=1?7:2;sta+=p6;why.push([p6>=7?'p':'m',p6,'ותק: מ-'+y,yrs+' שנים'])}
+  var s1={save:6,cut:5,ask:2,unsure:0}[A.scen1],s2={notify:9,delay:6,wait:0}[A.scen2];
+  if(s1!=null){sta+=s1;why.push([s1>=5?'p':'m',s1,'הכנסה יורדת: '+(HE.scen1[A.scen1]||''),''])}
+  if(s2!=null){sta+=s2;why.push([s2>=6?'p':'m',s2,'חודש בלי לשלם: '+(HE.scen2[A.scen2]||''),''])}
+  // guarantor rule
+  var gate=A.guarantor==='biz'?!!(A.g1||'').trim():A.guarantor==='two'?!!((A.g1||'').trim()&&(A.g2||'').trim()):false;
+  var total=Math.round(rel+rep+sta),lv=!gate?'r':total>=80?'g':total>=60?'y':'r';
+  return {rel:rel,rep:rep,sta:sta,total:total,gate:gate,lv:lv,partial:partial,why:why,pay:pay};
+}
+function lvText(s){if(!s.gate)return 'לא לאשר בלי ערב';return s.lv==='g'?'סיכון נמוך':s.lv==='y'?'סיכון בינוני':'סיכון גבוה'}
+
+async function renderLeads(){
+  var h='<div class="top"><div><small>לקוחות חדשים</small><h1>מי ביקש הלוואה</h1></div>'+syncBadge()+'</div>';
+  if(!cloud.user){$('view').innerHTML=h+'<div class="card empty">כדי לראות לקוחות חדשים צריך להיות מחובר לענן.<br><br><button class="btn pri" onclick="go(\'more\')">לחיבור</button></div>';return}
+  $('view').innerHTML=h+'<div class="card empty">טוען…</div>';
+  await leadsLoad();
+  if(route.v!=='leads')return;
+  if(LD.err){$('view').innerHTML=h+'<div class="card empty">לא הצלחתי לטעון: '+esc(LD.err)+'</div>';return}
+  h+='<button class="btn pri full" style="margin-bottom:10px" onclick="openInvite()">שלח שאלון ללקוח חדש</button>'+leadTools(null);
+  var wait=[],prog=[],done=[];
+  LD.inv.forEach(function(inv){var app=appOf(inv.code);if(app&&app.decision)done.push([inv,app]);else if(app&&app.submitted_at)wait.push([inv,app]);else prog.push([inv,app])});
+  function row(inv,app){
+    var s=app&&app.submitted_at?scoreOf(inv,app):null,A=(app&&app.answers)||{};
+    var badge=s?'<div class="score '+s.lv+' num">'+s.total+'</div>':'<div class="score n">'+(app?(app.step||0)+'/6':'—')+'</div>';
+    var right=app&&app.decision?'<span class="tag '+(app.decision==='approved'?'ok':app.decision==='rejected'?'late':'due')+'">'+({approved:'אושר בתנאי ערבות',rejected:'נדחה',more:'ביקשת עוד'}[app.decision]||'')+'</span>'
+      :s?'<span class="tag '+(s.lv==='g'?'ok':s.lv==='y'?'due':'late')+'">'+lvText(s)+'</span>':'<span class="tag '+(!app&&!(inv.talk||{})._sent?'due':'n')+'">'+(app?sendState(inv,app):(inv.talk||{})._sent?'נשלח, לא נפתח':'עוד לא נשלח')+'</span>';
+    var amt=nz(A.amount)||nz((inv.talk||{}).amount);
+    return '<button class="lead" onclick="go(\'lead\',\''+inv.code+'\')">'+badge+'<div class="t"><b>'+esc(inv.client_name||'ללא שם')+'</b><span>'+(inv.agent?esc(inv.agent)+' הביא, ':'')+new Date(inv.created_at).toLocaleDateString('he-IL')+'</span>'+(app&&!app.submitted_at?'<div class="prog"><b style="width:'+Math.round((app.step||0)/6*100)+'%"></b></div>':'')+'</div><div class="r">'+(amt?'<b>'+money(amt)+'</b>':'')+right+'</div></button>';
+  }
+  var due=LD.inv.filter(remindDue);
+  if(due.length)h+='<div class="card remind"><b>🔔 '+(due.length===1?'לקוח אחד עוד לא מילא':due.length+' לקוחות עוד לא מילאו')+' את השאלון</b><span>עברו יומיים מאז ששלחת. תזכורת קצרה מחזירה הרבה מהם.</span>'+
+    due.map(function(inv){return '<div class="rrow"><div><b>'+esc(inv.client_name||'ללא שם')+'</b><small>'+esc(sendState(inv,appOf(inv.code)))+(remindLine(inv)?', '+esc(remindLine(inv)):'')+'</small></div><button class="btn pri" onclick="openRemind(\''+inv.code+'\')">שלח תזכורת</button></div>'}).join('')+'</div>';
+  if(!LD.inv.length)h+='<div class="card empty">עוד לא נשלחו שאלונים. אחרי השיחה עם לקוח, לחץ "שלח שאלון ללקוח חדש".</div>';
+  if(wait.length)h+='<div class="sec">מחכים להחלטה שלך</div>'+wait.map(function(x){return row(x[0],x[1])}).join('');
+  if(prog.length)h+='<div class="sec">בתהליך</div>'+prog.map(function(x){return row(x[0],x[1])}).join('');
+  if(done.length)h+='<div class="sec">הוחלט</div>'+done.map(function(x){return row(x[0],x[1])}).join('');
+  $('view').innerHTML=h;
+}
+
+/* invite: talk summary + required documents */
+function openInvite(code){
+  var inv=code?LD.inv.find(function(x){return x.code===code}):null,K=(inv&&inv.talk)||{},docs=(inv&&inv.docs)||[];
+  var other=docs.filter(function(d){return d.indexOf('other:')===0}).map(function(d){return d.slice(6)}).join(', ');
+  function f(k,l,mode){return '<div class="fl"><label for="k_'+k+'">'+l+'</label><input id="k_'+k+'" inputmode="'+(mode||'text')+'" value="'+esc(K[k]==null?'':K[k])+'"></div>'}
+  function sel(k,l,map){return '<div class="fl"><label for="k_'+k+'">'+l+'</label><select id="k_'+k+'"><option value="">לא עלה בשיחה</option>'+Object.keys(map).map(function(v){return '<option value="'+v+'"'+(K[k]===v?' selected':'')+'>'+map[v]+'</option>'}).join('')+'</select></div>'}
+  var agents=D.people.map(function(p){return '<option value="'+esc(p.name)+'">'}).join('');
+  var h='<h2>'+(inv?'עדכון נתוני שיחה':'שליחת שאלון ללקוח חדש')+'</h2><div class="sub">'+(inv?'ממלאים רק מה שעלה בשיחה. הלקוח לא רואה את זה.':'למי לשלוח. את נתוני השיחה מוסיפים אחר כך, בדף של הלקוח.')+'</div>'+(inv?'<button class="more-link" style="margin:0 0 8px" onclick="openCallGuide()">מה לשאול בשיחה ‹</button>':'')+'<div class="err" id="fErr"></div>'+
+    '<div class="two"><div class="fl"><label for="k_name">שם הלקוח</label><input id="k_name" value="'+esc(inv?inv.client_name:'')+'"></div><div class="fl"><label for="k_agent">מי הביא</label><input id="k_agent" list="agList" value="'+esc(inv?inv.agent:'')+'"><datalist id="agList">'+agents+'</datalist></div></div>'+
+    '<div class="two"><div class="fl"><label for="k__phone">וואטסאפ של הלקוח</label><input id="k__phone" type="tel" inputmode="tel" dir="ltr" placeholder="08x xxx xxxx" value="'+esc(K._phone||'')+'"></div><div class="fl"><label for="k__email">מייל (לא חובה)</label><input id="k__email" type="email" inputmode="email" dir="ltr" value="'+esc(K._email||'')+'"></div></div>'+
+    (inv?'<div class="sec" style="font-size:16px">מה סיפר בשיחה</div>'+
+    '<div class="two">'+f('amount','סכום שביקש','numeric')+f('months','לכמה חודשים','numeric')+'</div>'+
+    sel('purpose','למה',HE.purpose)+
+    '<div class="two">'+f('employer','איפה עובד')+f('startYear','מאיזו שנה','numeric')+'</div>'+
+    '<div class="two">'+f('income','הכנסה בחודש','numeric')+f('payDay','יום משכורת','numeric')+'</div>'+
+    '<div class="two">'+f('debts','חובות בחודש','numeric')+sel('privateLoan','הלוואה פרטית',{yes:'כן',no:'לא'})+'</div>'+
+    sel('guarantor','ערב',HE.guarantor)+
+    '<div class="two">'+f('home','מגורים')+f('dependents','כמה מפרנס','numeric')+'</div>'+
+    f('feel','התחושה שלך (לא נכנס לציון)'):'')+
+    '<div class="sec" style="font-size:16px">מסמכים שהלקוח חייב לצרף</div><div class="chk" style="margin-bottom:8px"><label class="base">✓ תעודת זהות</label><label class="base">✓ דפי בנק 6 חודשים</label><label class="base">✓ תלוש או רישום עסק</label></div>'+
+    '<div class="chk" id="docChk" style="margin-bottom:10px">'+DOCS_EXTRA.map(function(d){return '<label><input type="checkbox" value="'+d[0]+'"'+(docs.indexOf(d[0])>=0?' checked':'')+'>'+d[1]+'</label>'}).join('')+'</div>'+
+    '<div class="fl"><label for="k_other">מסמך אחר (באנגלית או בתאית, כדי שהלקוח יבין)</label><input id="k_other" value="'+esc(other)+'" placeholder="למשל: Work contract"></div>'+
+    '<button class="btn pri full" onclick="saveInvite('+(inv?'\''+inv.code+'\'':'null')+')">'+(inv?'שמור':'המשך לשליחה')+'</button>';
+  openSheet(h);
+}
+/* Reference sheets for Eldad: what to ask on the call, and the client's form in Hebrew with what each question means. */
+var CALL_GUIDE=[
+  ['הבקשה',[['כמה כסף אתה צריך, ולכמה חודשים?','סכום ותקופה. נשווה למה שיכתוב בשאלון.'],['למה אתה צריך את הכסף?','עסק, רכב, חוב אחר, משפחה. אם זה לסגור חוב אחר, לשאול לאיזה חוב.']]],
+  ['עבודה',[['איפה אתה עובד, ומאיזו שנה?','שם מקום העבודה ושנת התחלה. ותק קצר מוריד יציבות.'],['באיזה יום בחודש נכנסת המשכורת?','נבדק מול דפי הבנק. פער של יותר מיומיים נחשב סימן.']]],
+  ['כסף',[['כמה נכנס לך בחודש?','לבקש מספר. נשווה לשאלון ולבנק, פער של 10% ומעלה נרשם.'],['כמה הלוואות יש לך, וכמה אתה משלם על כל אחת?','בנק, כרטיס, רכב, אדם פרטי. לשאול גם אם משלם בבנק או במזומן. בשאלון הוא יצטרך לצרף מסמך לכל הלוואה.'],['יש לך הלוואה פרטית או קבוצת חיסכון (แชร์)?','כן או לא. הלוואה פרטית שהוסתרה היא סימן אזהרה חזק.']]],
+  ['ערב',[['מי יכול לחתום לך כערב?','רק בעל עסק, או שני עובדים עם תלוש ו-6 חודשי ותק לפחות. בלי ערב אין אישור.']]],
+  ['בית ומשפחה',[['איפה אתה גר? בבעלות או בשכירות?','שכירות: לבקש חוזה שכירות במסמכים.'],['כמה אנשים אתה מפרנס?','משפיע על כמה כסף נשאר לו בסוף החודש.']]],
+  ['בסוף השיחה',[['לספר לו שיגיע קישור לשאלון קצר, בערך 4 דקות','שיכין: תעודת זהות, דפי בנק 6 חודשים ותלוש אחרון (או רישום עסק).'],['לרשום את התחושה שלך','לא נכנס לציון, רק בשבילך.']]]
+];
+var FORM_HE=[
+  ['פתיחה',[['הצהרה: "אני מתחייב לענות בכנות, וידוע לי שהתשובות נבדקות מול המסמכים"','הלקוח חייב לסמן לפני שמתחיל.']]],
+  ['1. הבקשה',[['כמה כסף אתה צריך? (בבאט)',''],['לכמה חודשים?',''],['למה הכסף?','עסק / רכב / חוב אחר / משפחה / אחר']]],
+  ['2. עבודה',[['מאיפה ההכנסה העיקרית שלך?','משכורת / עסק שלי / אחר'],['שם מקום העבודה',''],['טלפון של מקום העבודה','כדי שאפשר יהיה לוודא שהוא באמת עובד שם.'],['מאיזו שנה אתה עובד שם?','אפשר שנה תאילנדית (למשל 2565) או לועזית.'],['באיזה יום בחודש נכנסת המשכורת?','רק למי שבחר משכורת. מספר בין 1 ל-31.']]],
+  ['3. כסף',[['כמה כסף נכנס לחשבון שלך בחודש שעבר? (בבאט)','מתחת כתוב: "הערכה זה בסדר, אנחנו בודקים מול דפי הבנק".'],['כמה הלוואות או חובות אתה משלם עכשיו?','0 עד 6. לכל הלוואה נפתח כרטיס עם שלוש שאלות:'],['ממי לקחת?','בנק / כרטיס אשראי / מימון רכב / אדם פרטי / קבוצת חיסכון / אחר. קבוצת חיסכון (แชร์) היא קופה משותפת של חברים שכל חודש אחד לוקח את הכסף.'],['כמה אתה משלם בחודש? (בבאט)','סך כל ההלוואות נכנס לציון כ"חובות בחודש". אדם פרטי וקבוצת חיסכון נחשבים "הלוואה פרטית".'],['איך אתה מחזיר?','העברה או הוראת קבע בבנק / מזומן / אחר (ואז מתאר איך). מזומן אי אפשר לבדוק בדפי הבנק.']]],
+  ['4. אם יקרה…',[['ההכנסה שלך יורדת ב-30% בחודש הבא. מה תעשה?','יש לי חיסכון / אצמצם הוצאות / אלווה ממישהו / לא בטוח. בודקים אם יש לו גב.'],['חודש אחד אתה לא יכול לשלם. מה תעשה?','אודיע מוקדם ונמצא פתרון יחד / אבקש דחייה קצרה / אחכה שיעבור. בודקים אם יתקשר או ייעלם.']]],
+  ['5. ערב',[['מי יכול להיות הערב שלך?','בעל עסק / שני עובדים עם תלוש ו-6 חודשים בעבודה / אין לי'],['ערב 1: שם וטלפון',''],['ערב 2: שם וטלפון','רק כשבחר שני עובדים.'],['אם אין ערב','רואה: "בלי ערב לא נוכל לאשר את ההלוואה. אפשר לשלוח את הטופס ולהוסיף ערב אחר כך".']]],
+  ['6. מסמכים',[['"כמעט סיימנו. צלם את המסמכים האלה"','תעודת זהות, דפי בנק 6 חודשים, תלוש אחרון או רישום עסק, ומה שסימנת בסיכום השיחה. לכל הלוואה שהצהיר עליה: מסמך הלוואה (חוזה, דף חשבון או צילום שמראה את החוב וההחזר). בלי כל המסמכים החובה אי אפשר לשלוח.'],['שאלה אחרונה: בערך כמה כסף נכנס בכל שבוע? (בבאט)','בדיקת שליטה: כפול 4 צריך להתקרב להכנסה החודשית שכתב.']]],
+  ['סוף',[['"הבקשה נשלחה. נבדוק ונחזור אליך דרך הסוכן תוך 24 שעות"','']]]
+];
+function refSheet(title,sub,groups){
+  openSheet('<h2>'+title+'</h2><div class="sub">'+sub+'</div>'+groups.map(function(g){return '<div class="sec" style="font-size:17px">'+g[0]+'</div><div class="card ref">'+g[1].map(function(q){return '<div class="rq"><b>'+esc(q[0])+'</b>'+(q[1]?'<span>'+esc(q[1])+'</span>':'')+'</div>'}).join('')+'</div>'}).join('')+'<button class="btn sec2 full" style="margin-top:6px" onclick="closeSheet()">סגור</button>');
+}
+function openCallGuide(){refSheet('מה לשאול בשיחה','לפי הסדר. מה שהלקוח עונה רושמים ב"עדכון נתוני שיחה".',CALL_GUIDE)}
+function openFormHe(){refSheet('השאלון של הלקוח, בעברית','מה הלקוח רואה בכל שלב (אצלו בתאית או באנגלית), ומה הכוונה בכל שאלה.',FORM_HE)}
+function leadTools(code){return '<div class="ltools"><button onclick="openCallGuide()">מה לשאול בשיחה</button><button onclick="'+(code?'openInvite(\''+code+'\')':'pickTalk()')+'">עדכון נתוני שיחה</button><button onclick="openFormHe()">השאלון בעברית</button></div>'}
+/* From the list page: choose which client the call details belong to. */
+function pickTalk(){
+  var open=LD.inv.filter(function(inv){var a=appOf(inv.code);return !(a&&a.decision)});
+  openSheet('<h2>עדכון נתוני שיחה</h2><div class="sub">של איזה לקוח?</div>'+(open.length?open.map(function(inv){return '<button class="btn sec2 full" style="margin-bottom:8px;text-align:right" onclick="openInvite(\''+inv.code+'\')">'+esc(inv.client_name||'ללא שם')+(inv.agent?' <span style="color:var(--muted);font-weight:400">('+esc(inv.agent)+')</span>':'')+'</button>'}).join(''):'<div class="card empty">אין עדיין לקוחות. קודם שלח שאלון ללקוח חדש.</div>')+'<button class="btn sec2 full" onclick="closeSheet()">סגור</button>');
+}
+function randCode(){var a='abcdefghjkmnpqrstuvwxyz23456789',s='',r=crypto.getRandomValues(new Uint8Array(10));for(var i=0;i<10;i++)s+=a[r[i]%a.length];return s}
+async function saveInvite(code){
+  var name=$('k_name').value.trim();if(!name){$('fErr').textContent='חסר שם הלקוח.';return}
+  var K={};['amount','months','employer','startYear','income','payDay','debts','home','dependents','feel'].forEach(function(k){var e=$('k_'+k),v=e?e.value.trim():'';if(v)K[k]=v});
+  ['purpose','privateLoan','guarantor'].forEach(function(k){var e=$('k_'+k),v=e?e.value:'';if(v)K[k]=v});
+  var ph=$('k__phone').value.trim(),em=$('k__email').value.trim();
+  if(!ph&&!em){$('fErr').textContent='חסר וואטסאפ או מייל של הלקוח, כדי שאפשר יהיה לשלוח לו את השאלון.';return}
+  if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$('fErr').textContent='כתובת המייל לא תקינה.';return}
+  if(ph&&waNum(ph).length<10){$('fErr').textContent='מספר הוואטסאפ קצר מדי.';return}
+  if(ph)K._phone=ph;if(em)K._email=em;
+  var old=code?LD.inv.find(function(x){return x.code===code}):null;if(old&&old.talk&&old.talk._sent)K._sent=old.talk._sent;
+  var docs=[].slice.call(document.querySelectorAll('#docChk input:checked')).map(function(i){return i.value});
+  $('k_other').value.split(',').map(function(s){return s.trim()}).filter(Boolean).forEach(function(s){docs.push('other:'+s.slice(0,60))});
+  var row={agent:$('k_agent').value.trim()||null,client_name:name,talk:K,docs:docs};
+  var r=code?await cloud.sb.from('yd_invites').update(row).eq('code',code):await cloud.sb.from('yd_invites').insert(Object.assign({code:randCode()},row)).select('*').single();
+  if(r.error){$('fErr').textContent='השמירה נכשלה: '+r.error.message;return}
+  if(code){Object.assign(old||{},row);closeSheet();toast('נשמר');render();return}
+  LD.inv.unshift(r.data);
+  showInviteMsg(r.data);
+}
+/* Thai mobile 08x... → 668x...; keeps numbers already in international form. */
+function waNum(p){var d=String(p||'').replace(/\D/g,'');if(d.indexOf('00')===0)d=d.slice(2);if(d.charAt(0)==='0')d='66'+d.slice(1);return d}
+function inviteText(inv){return 'สวัสดีครับ คุณ'+(inv.client_name||'')+'\nกรุณากรอกคำขอสินเชื่อที่ลิงก์นี้ ใช้เวลาประมาณ 4 นาที และเตรียมถ่ายรูปเอกสารไว้ด้วย:\n'+APPLY_URL+inv.code}
+/* Send window: WhatsApp or email straight to the client, then Eldad confirms it went out.
+   The list then tracks it: sent → opened the link (a row in yd_apps) → filling → submitted. */
+function showInviteMsg(inv){
+  var txt=inviteText(inv),K=inv.talk||{},ph=K._phone?waNum(K._phone):'',em=K._email||'';
+  var wa='https://wa.me/'+ph+'?text='+encodeURIComponent(txt);
+  var ml='mailto:'+encodeURIComponent(em)+'?subject='+encodeURIComponent('แบบฟอร์มขอสินเชื่อ')+'&body='+encodeURIComponent(txt);
+  window._inviteTxt=txt;window._inviteCode=inv.code;
+  $('sheet').innerHTML='<div class="grab"></div><h2>שליחת השאלון ל'+esc(inv.client_name||'לקוח')+'</h2><div class="sub">ההודעה בתאית, עם קישור אישי שעובד רק ללקוח הזה.</div>'+
+    '<div class="msgbox" id="msgTxt">'+esc(txt).replace(/\n/g,'<br>')+'</div>'+
+    '<div class="sendrow">'+
+      '<a class="send wa" target="_blank" rel="noopener" href="'+wa+'" onclick="sentAsk(\'wa\')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2.1 1.3 2.4 1.4.3.2.5.1.6-.1l.8-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.8-.1 1.4z"/></svg><b>וואטסאפ</b><span dir="ltr">'+(K._phone?esc(K._phone):'בחירת איש קשר')+'</span></a>'+
+      (em?'<a class="send ml" href="'+ml+'" onclick="sentAsk(\'mail\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><b>מייל</b><span dir="ltr">'+esc(em)+'</span></a>':'')+
+    '</div><div id="sentQ"></div>'+
+    '<div class="acts" style="margin-top:8px"><button class="btn sec2" onclick="copyInvite()">העתק הודעה</button><button class="btn sec2" onclick="closeSheet();render()">סגור</button></div>';
+}
+function sentAsk(via){
+  window._sentVia=via;
+  setTimeout(function(){var q=$('sentQ');if(!q)return;q.innerHTML='<div class="sentq"><b>ההודעה יצאה ללקוח?</b><div class="acts"><button class="btn pri" onclick="markSent()">כן, נשלחה</button><button class="btn sec2" onclick="$(\'sentQ\').innerHTML=\'\'">עוד לא</button></div></div>'},600);
+}
+async function markSent(){
+  var code=window._inviteCode,inv=LD.inv.find(function(x){return x.code===code});if(!inv)return;
+  var talk=Object.assign({},inv.talk||{},{_sent:{via:window._sentVia||'wa',at:new Date().toISOString()}});
+  var r=await cloud.sb.from('yd_invites').update({talk:talk}).eq('code',code);
+  if(r.error){toast('לא נשמר: '+r.error.message);return}
+  inv.talk=talk;closeSheet();toast('נרשם שנשלח. תראה כאן כשהלקוח יפתח את הקישור');render();
+}
+/* One line on where the invite stands, for the list and the lead page. */
+function sendState(inv,app){
+  if(app)return app.step?'ממלא שאלון':'פתח את הקישור';
+  var s=(inv.talk||{})._sent;if(!s)return 'עוד לא נשלח';
+  return 'נשלח ב'+(s.via==='mail'?'מייל':'וואטסאפ')+' '+new Date(s.at).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+', עוד לא נפתח';
+}
+/* Reminder for clients who got the form but didn't send it: due 48h after sending and 48h after the last reminder. */
+var REMIND_MS=48*3600*1000;
+function remindDue(inv){
+  var app=appOf(inv.code);if((app&&app.submitted_at)||(app&&app.decision))return false;
+  var K=inv.talk||{},s=K._sent;if(!s)return false;
+  var last=(K._remind&&K._remind.at)||s.at;return Date.now()-new Date(last).getTime()>=REMIND_MS;
+}
+function remindText(inv){
+  var app=appOf(inv.code),n=inv.client_name||'';
+  if(app&&app.step)return 'สวัสดีครับ คุณ'+n+'\nคุณกรอกแบบฟอร์มขอสินเชื่อไปแล้วถึงขั้นที่ '+app.step+' จาก 6 ข้อมูลที่กรอกไว้ยังอยู่ครบ กดลิงก์เดิมเพื่อทำต่อจากจุดที่ค้างไว้ได้เลยครับ:\n'+APPLY_URL+inv.code+'\nถ้าติดตรงไหน ตอบข้อความนี้ได้เลยครับ';
+  return 'สวัสดีครับ คุณ'+n+'\nแบบฟอร์มขอสินเชื่อของคุณยังรออยู่ครับ ใช้เวลาประมาณ 4 นาที:\n'+APPLY_URL+inv.code+'\nถ้ามีคำถาม ตอบข้อความนี้ได้เลยครับ';
+}
+function remindLine(inv){var r=(inv.talk||{})._remind;return r?'תזכורת '+(r.n>1?r.n+' ':'')+'נשלחה '+new Date(r.at).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'}):''}
+function openRemind(code){
+  var inv=LD.inv.find(function(x){return x.code===code});if(!inv)return;
+  var txt=remindText(inv),K=inv.talk||{},ph=K._phone?waNum(K._phone):'',em=K._email||'';
+  var wa='https://wa.me/'+ph+'?text='+encodeURIComponent(txt);
+  var ml='mailto:'+encodeURIComponent(em)+'?subject='+encodeURIComponent('แบบฟอร์มขอสินเชื่อ')+'&body='+encodeURIComponent(txt);
+  window._inviteTxt=txt;window._inviteCode=code;
+  openSheet('<h2>תזכורת ל'+esc(inv.client_name||'לקוח')+'</h2><div class="sub">'+esc(sendState(inv,appOf(code)))+(remindLine(inv)?', '+esc(remindLine(inv)):'')+'. ההודעה בתאית, באותו קישור אישי.</div>'+
+    '<div class="msgbox">'+esc(txt).replace(/\n/g,'<br>')+'</div>'+
+    '<div class="sendrow">'+(ph?'<a class="send wa" target="_blank" rel="noopener" href="'+wa+'" onclick="remindAsk()"><b>וואטסאפ</b><span dir="ltr">'+esc(K._phone)+'</span></a>':'')+
+    (em?'<a class="send ml" href="'+ml+'" onclick="remindAsk()"><b>מייל</b><span dir="ltr">'+esc(em)+'</span></a>':'')+'</div><div id="sentQ"></div>'+
+    '<div class="acts" style="margin-top:8px"><button class="btn sec2" onclick="copyInvite()">העתק הודעה</button><button class="btn sec2" onclick="closeSheet()">סגור</button></div>');
+}
+function remindAsk(){setTimeout(function(){var q=$('sentQ');if(!q)return;q.innerHTML='<div class="sentq"><b>התזכורת יצאה?</b><div class="acts"><button class="btn pri" onclick="markRemind()">כן, נשלחה</button><button class="btn sec2" onclick="$(\'sentQ\').innerHTML=\'\'">עוד לא</button></div></div>'},600)}
+async function markRemind(){
+  var code=window._inviteCode,inv=LD.inv.find(function(x){return x.code===code});if(!inv)return;
+  var old=(inv.talk||{})._remind,talk=Object.assign({},inv.talk||{},{_remind:{at:new Date().toISOString(),n:((old&&old.n)||0)+1}});
+  var r=await cloud.sb.from('yd_invites').update({talk:talk}).eq('code',code);
+  if(r.error){toast('לא נשמר: '+r.error.message);return}
+  inv.talk=talk;closeSheet();toast('נרשם. אם עוד יומיים לא ימלא, הוא יופיע כאן שוב');render();
+}
+function copyInvite(){var t=window._inviteTxt||'';function ok(){toast('ההודעה הועתקה')}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fallback);else fallback();
+  function fallback(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}}
+
+/* lead detail */
+async function renderLead(code){
+  if(!cloud.user){go('leads');return}
+  if(!LD.loaded){$('view').innerHTML='<div class="card empty">טוען…</div>';await leadsLoad()}
+  var inv=LD.inv.find(function(x){return x.code===code});if(!inv){go('leads');return}
+  var app=appOf(code),A=(app&&app.answers)||{},K=inv.talk||{},R=(app&&app.review)||{};
+  var h='<button class="back" onclick="go(\'leads\')">→ חזרה</button><div class="top"><div><small>'+(inv.agent?esc(inv.agent)+' הביא. ':'')+(A.amount?'מבקש '+money(A.amount)+(A.months?' ל-'+A.months+' חודשים':''):'')+(A.purpose?', '+HE.purpose[A.purpose]:'')+'</small><h1>'+esc(inv.client_name||'ללא שם')+'</h1></div></div>'+leadTools(code);
+  if(!app||!app.submitted_at){
+    h+='<div class="card empty">'+(app?(app.step?'הלקוח באמצע השאלון: שלב '+app.step+' מתוך 6.':'הלקוח פתח את הקישור ועוד לא התחיל למלא.'):sendState(inv,null)+'.')+'</div>'+
+       '<div class="acts"><button class="btn pri" onclick="showInviteMsg(LD.inv.find(function(x){return x.code===\''+code+'\'}));$(\'sheet\').hidden=false;$(\'veil\').hidden=false">'+((inv.talk||{})._sent||app?'שלח שוב':'שלח ללקוח')+'</button>'+((inv.talk||{})._sent?'<button class="btn sec2" onclick="openRemind(\''+code+'\')">שלח תזכורת</button>':'')+'</div>'+(remindLine(inv)?'<div class="sub" style="margin-top:6px">'+esc(remindLine(inv))+'</div>':'')+
+       '<button class="more-link" onclick="delInvite(\''+code+'\')">מחיקת השאלון ‹</button>';
+    $('view').innerHTML=h;return;
+  }
+  var s=scoreOf(inv,app),col=s.lv==='g'?'var(--jade)':s.lv==='y'?'var(--gold)':'var(--red)';
+  h+='<div class="hero"><svg class="ring" viewBox="0 0 42 42" role="img" aria-label="ציון '+s.total+'"><circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--bg)" stroke-width="5"/><circle cx="21" cy="21" r="15.9" fill="none" stroke="'+col+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+s.total+' '+(100-s.total)+'" stroke-dashoffset="25" transform="scale(-1,1) translate(-42,0)"/><text x="21" y="24.5" text-anchor="middle" font-size="10" font-family="Secular One, Arial" fill="var(--ink)">'+s.total+'</text></svg>'+
+     '<div><div class="lv" style="color:'+col+'">'+lvText(s)+'</div><p>'+(s.partial?'הציון חלקי: חסרים נתונים מהבנק או מהשיחה. הקלד אותם למטה והציון יתעדכן.':'כל הבדיקות בוצעו.')+'</p></div></div>';
+  h+='<div class="card bars">'+[['מהימנות',s.rel,40],['יכולת החזר',s.rep,35],['יציבות',s.sta,25]].map(function(b){var p=b[1]/b[2];return '<div class="bar"><div class="h"><b>'+b[0]+'</b><span class="num">'+Math.round(b[1])+' מתוך '+b[2]+'</span></div><div class="tr"><b style="width:'+Math.round(p*100)+'%;background:'+(p>=.7?'var(--jade)':p>=.45?'var(--gold)':'var(--red)')+'"></b></div></div>'}).join('')+'</div>';
+  h+=s.gate?'<div class="gate g"><b>✓</b><div>ערב: '+HE.guarantor[A.guarantor]+'. '+esc(A.g1||'')+(A.g2?', '+esc(A.g2):'')+'</div></div>'
+           :'<div class="gate r"><b>⚠</b><div><b>חסרה ערבות.</b> צריך ערב אחד בעל עסק, או שני ערבים עם תלוש ו-6 חודשי ותק. בלי זה לא מאשרים.</div></div>';
+  // bank check inputs
+  h+='<div class="sec">בדיקה שלך מול דפי הבנק</div><div class="card"><div class="two"><div class="fl"><label for="r_bank">הכנסה ממוצעת בבנק</label><input id="r_bank" inputmode="numeric" value="'+esc(R.bankIncome||'')+'"></div><div class="fl"><label for="r_pd">יום משכורת בבנק</label><input id="r_pd" inputmode="numeric" value="'+esc(R.bankPayDay||'')+'"></div></div>'+
+     '<div class="two"><div class="fl"><label for="r_rate">אחוז לחודש לחישוב ההחזר</label><input id="r_rate" inputmode="decimal" value="'+esc(R.rate==null?20:R.rate)+'"></div><div class="fl"><label for="r_note">הערה שלך</label><input id="r_note" value="'+esc(R.note||'')+'"></div></div>'+
+     '<button class="btn dark full" onclick="saveReview(\''+app.id+'\',\''+code+'\')">עדכן ציון</button></div>';
+  // why
+  h+='<div class="sec">למה הציון הזה</div><div class="card">'+s.why.map(function(w){var sign=w[1]>0?'+'+w[1]:String(w[1]);return '<div class="why"><b class="pt '+w[0]+' num">'+(w[0]==='z'?'?':sign)+'</b><div>'+esc(w[2])+(w[3]?'<span>'+esc(w[3])+'</span>':'')+'</div></div>'}).join('')+'</div>';
+  // three sources
+  function cell(v){return v==null||v===''?'—':esc(v)}
+  function row3(l,k,isNum,map){var a=K[k],b=A[k],c=k==='income'?R.bankIncome:k==='payDay'?R.bankPayDay:null;
+    var fa=map&&a?map[a]:isNum&&nz(a)!=null?money(a):a,fb=map&&b?map[b]:isNum&&nz(b)!=null?money(b):b,fc=isNum&&nz(c)!=null&&k!=='payDay'?money(c):c;
+    var gab=isNum?gapPct(nz(a),nz(b)):(a&&b&&a!==b?100:0),gbc=isNum?gapPct(nz(b),nz(c)):0;
+    return '<tr><td>'+l+'</td><td'+(gab>=10?' class="gap"':'')+'>'+cell(fa)+'</td><td>'+cell(fb)+'</td><td'+(gbc>=10?' class="gap"':'')+'>'+cell(fc)+'</td></tr>'}
+  h+='<div class="sec">שיחה, שאלון, מסמכים</div><div class="card"><table class="cmp"><thead><tr><th>נתון</th><th>שיחה</th><th>שאלון</th><th>בנק</th></tr></thead><tbody>'+
+     row3('סכום','amount',true)+row3('הכנסה','income',true)+row3('חובות','debts',true)+row3('מאיזו שנה','startYear',false)+row3('יום משכורת','payDay',false)+row3('הלוואה פרטית','privateLoan',false,HE.yn)+row3('ערב','guarantor',false,HE.guarantor)+
+     '</tbody></table>'+(K.feel?'<p class="ex" style="text-align:right">התחושה שלך: '+esc(K.feel)+'</p>':'')+'</div>';
+  // docs
+  var F=app.files||{},req=['id','bank',A.source==='self'?'biz':'payslip'].concat((inv.docs||[]).filter(function(d){return ['id','bank','payslip','biz'].indexOf(d)<0})).concat((A.loans||[]).map(function(l,i){return 'loan'+(i+1)}));
+  h+='<div class="sec">מסמכים</div><div class="card">'+req.map(function(k){var fs=F[k]||[];return '<div class="docrow"><span>'+esc(docHe(k,A))+'</span>'+(fs.length?fs.map(function(p,i){return '<button class="btn sec2" style="width:auto;padding:6px 12px" onclick="openDoc(\''+p.replace(/'/g,'')+'\')">פתח'+(fs.length>1?' '+(i+1):'')+'</button>'}).join(' '):'<span class="tag late">חסר</span>')+'</div>'}).join('')+'</div>';
+  h+='<div class="sec">בדיקה ממוחשבת של המסמכים</div><div class="card" id="docCheck"><div class="empty" style="padding:10px">קורא את המסמכים…</div></div>';
+  // signals + answers
+  var S=app.signals||{};
+  h+='<div class="sec">סימנים שקטים</div><div class="card" style="font-size:14px;line-height:1.6">מילא ב-'+(S.seconds?(S.seconds<90?S.seconds+' שניות':Math.round(S.seconds/60)+' דקות'):'—')+'. שינה את תשובת ההכנסה '+(S.incomeChanges||0)+' פעמים. נשלח ב-'+new Date(app.submitted_at).toLocaleString('he-IL')+'.</div>';
+  function qa(l,v){return '<div><span>'+l+'</span><br>'+cell(v)+'</div>'}
+  h+='<div class="sec">תשובות השאלון</div><div class="card" style="padding-block:2px">'+
+    '<details class="qa"><summary>1. הבקשה</summary><div class="in">'+qa('סכום',A.amount&&money(A.amount))+qa('חודשים',A.months)+qa('למה',HE.purpose[A.purpose])+'</div></details>'+
+    '<details class="qa"><summary>2. עבודה</summary><div class="in">'+qa('מקור הכנסה',HE.source[A.source])+qa('מקום עבודה',A.employer)+qa('טלפון',A.workPhone)+qa('מאיזו שנה',A.startYear)+qa('יום משכורת',A.payDay)+'</div></details>'+
+    '<details class="qa"><summary>3. כסף</summary><div class="in">'+qa('נכנס בחודש שעבר',A.income&&money(A.income))+qa('חובות בחודש',A.debts&&money(A.debts))+(A.loans?qa('מספר הלוואות',String(A.loans.length))+A.loans.map(function(l,i){return qa('הלוואה '+(i+1),loanLine(l))}).join(''):'')+qa('הלוואה פרטית',HE.yn[A.privateLoan]+(A.privateAmt?', '+money(A.privateAmt)+' בחודש':''))+'</div></details>'+
+    '<details class="qa"><summary>4. אם יקרה…</summary><div class="in">'+qa('הכנסה יורדת',HE.scen1[A.scen1])+qa('חודש בלי לשלם',HE.scen2[A.scen2])+'</div></details>'+
+    '<details class="qa"><summary>5. ערב</summary><div class="in">'+qa('סוג',HE.guarantor[A.guarantor])+qa('ערב 1',A.g1)+qa('ערב 2',A.g2)+'</div></details>'+
+    '<details class="qa"><summary>6. שאלה אחרונה</summary><div class="in">'+qa('כמה נכנס בשבוע',A.weekly&&money(A.weekly))+'</div></details></div>';
+  h+='<div class="acts"><button class="btn pri" style="grid-column:1/-1" onclick="decide(\''+app.id+'\',\''+code+'\',\'approved\')">'+(app.decision==='approved'?'✓ אושר בתנאי ערבות':'אשר בתנאי ערבות')+'</button><button class="btn sec2" onclick="decide(\''+app.id+'\',\''+code+'\',\'more\')">בקש עוד</button><button class="btn danger" onclick="decide(\''+app.id+'\',\''+code+'\',\'rejected\')">דחה</button></div>';
+  if(app.decision==='approved')h+='<button class="btn dark full" style="margin-top:8px" onclick="loanFromLead(\''+code+'\')">פתח הלוואה בתיקים</button>';
+  $('view').innerHTML=h;
+  runDocCheck(code);
+}
+
+/* ================= free in-browser document check (text PDFs only) ================= */
+var PDFJS_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+var PDFJS_WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+var DOCCACHE={};
+function loadPdfJs(){return new Promise(function(res,rej){if(window.pdfjsLib)return res(window.pdfjsLib);var s=document.createElement('script');s.src=PDFJS_URL;s.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER;res(window.pdfjsLib)};s.onerror=rej;document.head.appendChild(s)})}
+async function pdfLines(path){
+  var dl=await cloud.sb.storage.from('yd-docs').download(path);if(dl.error)throw new Error('download');
+  var buf=new Uint8Array(await dl.data.arrayBuffer());
+  if(String.fromCharCode.apply(null,buf.slice(0,5))!=='%PDF-')return {notPdf:true,lines:[]};
+  var lib=await loadPdfJs(),doc=await lib.getDocument({data:buf}).promise,lines=[];
+  for(var p=1;p<=Math.min(doc.numPages,30);p++){
+    var tc=await (await doc.getPage(p)).getTextContent(),rows={};
+    tc.items.forEach(function(it){var y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push({x:it.transform[4],s:it.str})});
+    Object.keys(rows).sort(function(a,b){return b-a}).forEach(function(y){lines.push(rows[y].sort(function(a,b){return a.x-b.x}).map(function(o){return o.s}).join(' ').replace(/\s+/g,' ').trim())});
+  }
+  return {notPdf:false,lines:lines.filter(Boolean)};
+}
+var RX_DATE=/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/;
+var RX_AMT=/\d{1,3}(?:,\d{3})+(?:\.\d{2})|\d+\.\d{2}/g;
+var RX_SAL=/salary|payroll|sal\b|payrl|เงินเดือน|ค่าจ้าง|โอนเงินเดือน|เงินเดือนเข้า/i;
+function amts(line){return (line.match(RX_AMT)||[]).map(function(a){return parseFloat(a.replace(/,/g,''))}).filter(function(n){return n>0})}
+function analyzeBank(lines,employer){
+  var emp=(employer||'').toLowerCase().split(/\s+/).filter(function(w){return w.length>=4})[0]||null,hits=[];
+  lines.forEach(function(l){var d=l.match(RX_DATE);if(!d)return;var low=l.toLowerCase();
+    if(RX_SAL.test(l)||(emp&&low.indexOf(emp)>=0)){var a=amts(l);if(a.length)hits.push({day:+d[1],mon:d[2]+'/'+d[3],amt:a[0],line:l})}});
+  var byMon={};hits.forEach(function(h){if(!byMon[h.mon]||h.amt>byMon[h.mon].amt)byMon[h.mon]=h});
+  var ms=Object.keys(byMon).map(function(k){return byMon[k]});
+  if(!ms.length)return {found:false,lineCount:lines.length};
+  var avg=ms.reduce(function(s,h){return s+h.amt},0)/ms.length,days={};ms.forEach(function(h){days[h.day]=(days[h.day]||0)+1});
+  var day=+Object.keys(days).sort(function(a,b){return days[b]-days[a]})[0];
+  return {found:true,months:ms.length,avg:avg,day:day,sample:ms.slice(0,6)};
+}
+function analyzePayslip(lines,employer){
+  var net=null,emp=(employer||'').toLowerCase().split(/\s+/).filter(function(w){return w.length>=4})[0]||null,empFound=false;
+  var RX_NET=/net\s*pay|net\s*salary|net\s*income|เงินได้สุทธิ|รับสุทธิ|ยอดสุทธิ|เงินเดือนสุทธิ|total\s*income|รวมเงินได้/i;
+  lines.forEach(function(l,i){if(emp&&l.toLowerCase().indexOf(emp)>=0)empFound=true;if(net==null&&RX_NET.test(l)){var a=amts(l);if(!a.length&&lines[i+1])a=amts(lines[i+1]);if(a.length)net=Math.max.apply(null,a)}});
+  return {net:net,empFound:empFound,emp:emp,lineCount:lines.length};
+}
+function verdict(gap){return gap==null?'y':gap<10?'g':gap<=30?'y':'r'}
+async function runDocCheck(code){
+  var box=$('docCheck');if(!box)return;
+  var inv=LD.inv.find(function(x){return x.code===code}),app=appOf(code);if(!app)return;
+  var A=app.answers||{},F=app.files||{},inc=nz(A.income),out=[],auto=null;
+  try{
+    if(!DOCCACHE[code]){DOCCACHE[code]={};
+      for(var k of ['bank','payslip']){var fs=F[k]||[];if(!fs.length)continue;var all=[],notPdf=false;
+        for(var p of fs){try{var r=await pdfLines(p);if(r.notPdf)notPdf=true;all=all.concat(r.lines)}catch(e){notPdf=notPdf||false}}
+        DOCCACHE[code][k]={lines:all,notPdf:notPdf}}}
+    var C=DOCCACHE[code];
+    if(C.bank){var b=C.bank;
+      if(b.notPdf&&!b.lines.length)out.push(['y','דפי בנק','זה לא קובץ PDF של הבנק, ולכן אי אפשר לקרוא אותו. לבדוק ידנית.']);
+      else if(!b.lines.length)out.push(['y','דפי בנק','לא נמצא טקסט בקובץ. כנראה סריקה או צילום. לבדוק ידנית.']);
+      else{var ab=analyzeBank(b.lines,A.employer);
+        if(!ab.found)out.push(['y','דפי בנק','נקראו '+ab.lineCount+' שורות, אבל לא זוהתה משכורת (לא נמצאה המילה "เงินเดือน" או "SALARY" או שם המעסיק). לבדוק ידנית.']);
+        else{var g=gapPct(inc,ab.avg);auto={bankIncome:Math.round(ab.avg),bankPayDay:ab.day};
+          out.push([verdict(g),'דפי בנק','זוהתה משכורת ב-'+ab.months+' חודשים. ממוצע '+money(ab.avg)+', בדרך כלל ב-'+ab.day+' לחודש. הלקוח כתב '+money(inc)+(g!=null?', פער של '+Math.round(g)+'%':'')+'. יום משכורת בשאלון: '+(A.payDay||'—')+'.'])}}}
+    if(C.payslip){var s=C.payslip;
+      if(!s.lines.length)out.push(['y','תלוש',''+(s.notPdf?'זה לא קובץ PDF':'אין טקסט בקובץ')+'. לבדוק ידנית.']);
+      else{var ap=analyzePayslip(s.lines,A.employer),g2=ap.net!=null?gapPct(inc,ap.net):null;
+        out.push([ap.net==null?'y':verdict(g2),'תלוש',(ap.net!=null?'שכר בתלוש '+money(ap.net)+', הלקוח כתב '+money(inc)+', פער של '+Math.round(g2)+'%.':'לא נמצא סכום שכר נטו בתלוש.')+(ap.emp?(ap.empFound?' שם המעסיק מופיע בתלוש.':' שם המעסיק "'+esc(A.employer)+'" לא נמצא בתלוש.'):'')])}}
+    if(!out.length)out.push(['y','מסמכים','אין דפי בנק או תלוש לקריאה.']);
+  }catch(e){out=[['y','מסמכים','הקריאה נכשלה. בדוק שיש חיבור לאינטרנט ונסה שוב.']]}
+  box.innerHTML=out.map(function(o){return '<div class="why"><b class="pt '+(o[0]==='g'?'p':o[0]==='r'?'m':'z')+'">'+(o[0]==='g'?'✓':o[0]==='r'?'!':'?')+'</b><div><b>'+o[1]+'</b><span>'+o[2]+'</span></div></div>'}).join('')+
+    (auto?'<p class="ex" style="text-align:right">הנתונים מהבנק נכנסו לציון באופן אוטומטי. אפשר לתקן אותם למעלה, ב"בדיקה שלך מול דפי הבנק".</p>':'')+
+    '<p class="ex" style="text-align:right">הקריאה החינמית עובדת רק על קובצי PDF מקוריים מהבנק או מהמעסיק.</p>';
+  // fill bank fields automatically if empty
+  if(auto&&app.review&&(app.review.bankIncome==null||app.review.bankIncome==='')&&!app.review.autoDone){
+    var R=Object.assign({},app.review,{bankIncome:String(auto.bankIncome),bankPayDay:String(auto.bankPayDay),auto:true,autoDone:true});
+    var rr=await cloud.sb.rpc('yd_review',{app:app.id,rev:R,d:app.decision||null});
+    if(!rr.error){app.review=R;toast('הציון עודכן לפי דפי הבנק');renderLead(code)}
+  }
+}
+async function saveReview(id,code){var app=appOf(code),R=Object.assign({},app.review||{});
+  R.bankIncome=$('r_bank').value.trim()||null;R.bankPayDay=$('r_pd').value.trim()||null;var rt=num($('r_rate').value);R.rate=isFinite(rt)?rt:20;R.note=$('r_note').value.trim();
+  var r=await cloud.sb.rpc('yd_review',{app:id,rev:R,d:app.decision||null});if(r.error){toast('השמירה נכשלה');return}
+  app.review=R;toast('הציון עודכן');renderLead(code)}
+async function decide(id,code,d){var app=appOf(code);var r=await cloud.sb.rpc('yd_review',{app:id,rev:app.review||{},d:d});if(r.error){toast('השמירה נכשלה');return}
+  app.decision=d;toast({approved:'סומן: אושר בתנאי ערבות',more:'סומן: ביקשת עוד',rejected:'סומן: נדחה'}[d]);renderLead(code)}
+async function openDoc(path){var r=await cloud.sb.storage.from('yd-docs').createSignedUrl(path,300);if(r.error){toast('לא הצלחתי לפתוח');return}window.open(r.data.signedUrl,'_blank','noopener')}
+function delInvite(code){openSheet('<h2>למחוק את השאלון?</h2><div class="sub">הקישור שנשלח ללקוח יפסיק לעבוד.</div><div class="acts"><button class="btn danger" id="okDel">כן, למחוק</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>');
+  $('okDel').onclick=async function(){var r=await cloud.sb.from('yd_invites').delete().eq('code',code);closeSheet();if(r.error){toast('המחיקה נכשלה');return}LD.loaded=false;go('leads')}}
+function loanFromLead(code){var inv=LD.inv.find(function(x){return x.code===code}),A=(appOf(code)||{}).answers||{};
+  openLoanSheet(null,null);$('fP').value='__new';$('fNewWrap').hidden=false;$('fNew').value=inv.client_name||'';$('fAmt').value=A.amount||'';if(A.months)$('fTerm').value=A.months;$('fRef').value='';$('fNote').value='מהשאלון';loanPrev()}
+
+/* ================= agent book (one place for everything about an agent) =================
+   Top: language switch (Hebrew / Thai), the agent, and the locked card "the money from Eldad" (set only by Eldad).
+   Tabs: today · borrowers · summary · with Eldad.
+   Borrower tabs show the agent's own book (ag_state), read only here: only the agent marks payments.
+   Engine copied once from the agents' book (agent/index.html): daily 24-day loans and monthly fee-only loans. */
+var BKL=(function(){try{return localStorage.getItem('yd2.bklang')||'he'}catch(e){return 'he'}})();
+function T(he,th){return BKL==='th'?th:he}
+var BK={pid:null,tab:'today',v:'today',id:null,f:'all',lv:'cards',m:null};
+var AGB={}; /* agent book cache: id -> {B, agent, at} */
+var AGE=(function(){
+  function pad(n){return (n<10?'0':'')+n}
+  function localToday(){var t=new Date();return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())}
+  var E={TODAY:localToday()};
+  function dn(s){var a=s.split('-');return Math.round(Date.UTC(+a[0],a[1]-1,+a[2])/864e5)}
+  function ds(n){return new Date(n*864e5).toISOString().slice(0,10)}
+  function addD(s,k){return ds(dn(s)+k)}
+  function diff(a,b){return dn(b)-dn(a)}
+  function mkDate(y,m0,day){var t=new Date(Date.UTC(y,m0,1));y=t.getUTCFullYear();m0=t.getUTCMonth();var L=new Date(Date.UTC(y,m0+1,0)).getUTCDate();return y+'-'+pad(m0+1)+'-'+pad(Math.min(day,L))}
+  var THM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'],THW=['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+  var HEM=['ינו׳','פבר׳','מרץ','אפר׳','מאי','יוני','יולי','אוג׳','ספט׳','אוק׳','נוב׳','דצמ׳'],HEW=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
+  function he(){return BKL==='he'}
+  function wd(n){return (he()?HEW:THW)[n]}
+  function thD(s){return +s.slice(8)+' '+(he()?HEM:THM)[+s.slice(5,7)-1]}
+  function thDY(s){return thD(s)+' '+(he()?+s.slice(0,4):+s.slice(0,4)+543)}
+  function thMon(ym){return he()?HEM[+ym.slice(5,7)-1]+' '+ym.slice(0,4):THM[+ym.slice(5,7)-1]+' '+(+ym.slice(0,4)+543)}
+  function first(s){s=String(s||'?').trim().replace(/^[เแโใไ]/,'');return s.charAt(0)||'?'}
+  /* ---- engine ---- */
+  function paysOf(B,l){return (B.pays||[]).filter(function(p){return p.loan===l.id})}
+  function paidSum(ps){var s=0;ps.forEach(function(p){if(p.m!=='x')s+=+p.amount||0});return s}
+  function dDays(l){var a=[];for(var i=1;i<=24;i++)a.push(addD(l.start,i));return a}
+  function dInst(l){return (+l.principal||0)*(1+(+l.rate||0)/100)/24}
+  function mFee(l){return (+l.principal||0)*(+l.rate||0)/100}
+  function mDues(l,until){
+    var fee=mFee(l),out=[],prev=l.start,day=+l.day||+l.start.slice(8),sh=(l.shifts||[]).slice().sort(function(a,b){return a.at<b.at?-1:1}),si=0,g=0;
+    var end=l.closed&&l.closed<until?l.closed:until;
+    while(g++<800){
+      var p=prev.split('-'),cand=mkDate(+p[0],+p[1],day);
+      if(si<sh.length&&sh[si].at<cand){
+        day=+sh[si].day;var from=addD(prev,1);if(sh[si].at>from)from=sh[si].at;si++;
+        var f=from.split('-'),c=mkDate(+f[0],+f[1]-1,day);if(c<from)c=mkDate(+f[0],+f[1],day);
+        if(c>end)break;
+        out.push({date:c,amount:fee*diff(prev,c)/30,days:diff(prev,c),shift:true});prev=c;continue;
+      }
+      if(cand>end)break;
+      out.push({date:cand,amount:fee});prev=cand;
+    }
+    return out;
+  }
+  function stat(B,l){
+    var TODAY=E.TODAY,ps=paysOf(B,l),paid=paidSum(ps),r={l:l,paid:paid,ps:ps};
+    if(l.type==='d'){
+      var days=dDays(l),inst=dInst(l),total=inst*24,past=0,miss=0;
+      r.inst=inst;r.total=total;r.days=days;r.last=days[23];
+      r.dayStat=days.map(function(d){var m=null,a=0;ps.forEach(function(p){if(p.for===d){if(p.m==='x'){if(!m)m='x'}else{m=p.m;a+=+p.amount||0}}});
+        var st=m&&m!=='x'?(a+0.5<inst?'part':m):m==='x'?'x':d<TODAY?'miss':d===TODAY?'now':'fut';return {d:d,st:st,a:a}});
+      days.forEach(function(d,i){if(d<TODAY){past+=inst;var s=r.dayStat[i].st;if(s!=='c'&&s!=='t')miss++}});
+      r.arrears=Math.max(0,past-paid);r.miss=miss;r.remaining=Math.max(0,total-paid);
+      r.idx=days.indexOf(TODAY)+1;r.ended=TODAY>r.last;r.dueToday=r.idx?inst:0;
+      r.todayMark=null;ps.forEach(function(p){if(p.for===TODAY)r.todayMark=p.m});
+      r.principalOut=l.closed?0:r.remaining*100/(100+(+l.rate||0));
+      r.next=r.ended?null:(r.idx?TODAY:days.filter(function(d){return d>TODAY})[0]);
+    }else{
+      var dl=mDues(l,addD(TODAY,70)),pastSum=0,todayDue=null,next=null;
+      dl.forEach(function(d){if(d.date<TODAY)pastSum+=d.amount;else if(d.date===TODAY)todayDue=d;else if(!next)next=d});
+      r.dues=dl;r.fee=mFee(l);r.arrears=Math.max(0,pastSum-paid);r.credit=Math.max(0,paid-pastSum);
+      r.todayDue=todayDue;r.dueToday=todayDue?todayDue.amount:0;r.nextDue=todayDue||next;
+      r.todayMark=null;if(todayDue)ps.forEach(function(p){if(p.for===TODAY)r.todayMark=p.m});
+      r.principalOut=l.closed?0:+l.principal||0;r.next=r.nextDue?r.nextDue.date:null;
+      var left=paid;r.miss=0;dl.forEach(function(d){if(d.date<TODAY){if(left+0.5>=d.amount)left-=d.amount;else{r.miss++;left=0}}});
+    }
+    return r;
+  }
+  function live(l){return !l.closed}
+  function monthNums(B,ym){
+    var TODAY=E.TODAY,lastDay=mkDate(+ym.slice(0,4),+ym.slice(5,7)-1,31),upTo=lastDay<TODAY?lastDay:TODAY,t={cash:0,tr:0,expect:0,fee:0};
+    (B.pays||[]).forEach(function(p){if(p.m!=='x'&&p.date.slice(0,7)===ym){if(p.m==='c')t.cash+=+p.amount||0;else t.tr+=+p.amount||0}});
+    (B.loans||[]).forEach(function(l){
+      if(l.type==='d'){var inst=dInst(l),feePart=inst*(+l.rate||0)/(100+(+l.rate||0));
+        dDays(l).forEach(function(d){if(d.slice(0,7)!==ym)return;if(l.closed&&d>l.closed)return;t.fee+=feePart;if(d<=upTo)t.expect+=inst})}
+      else mDues(l,lastDay).forEach(function(d){if(d.date.slice(0,7)!==ym)return;t.fee+=d.amount;if(d.date<=upTo)t.expect+=d.amount});
+    });
+    t.got=t.cash+t.tr;return t;
+  }
+  function bookNums(B){
+    var t={out:0,arrears:0,people:{},late:[],endWeek:0,active:0};
+    (B.loans||[]).forEach(function(l){var s=stat(B,l);
+      if(s.arrears>0.5)t.late.push(s);t.arrears+=s.arrears;
+      if(live(l)){t.out+=s.principalOut;t.people[l.name.trim().toLowerCase()]=1;t.active++;
+        if(l.type==='d'&&!s.ended&&diff(E.TODAY,s.last)<=7)t.endWeek++}});
+    t.late.sort(function(a,b){return b.arrears-a.arrears});t.n=Object.keys(t.people).length;return t;
+  }
+  /* current cycle, fees only (the agent's share is set by Eldad and shown in the locked card, never here) */
+  function cycNums(B){
+    var z=function(){return {p:0,fe:0,fc:0,ms:0}},t={d:z(),m:z()};
+    (B.loans||[]).forEach(function(l){if(!live(l))return;var s=stat(B,l),r=+l.rate||0,x=t[l.type==='d'?'d':'m'];
+      x.p+=+l.principal||0;
+      if(l.type==='d'){x.fe+=(+l.principal||0)*r/100;var got=0;s.ps.forEach(function(p){if(p.m!=='x'&&s.days.indexOf(p.for)>=0)got+=+p.amount||0});x.fc+=got*r/(100+r);x.ms+=(s.arrears||0)*r/(100+r)}
+      else{var due=s.nextDue?s.nextDue.amount:s.fee;x.fe+=due;x.fc+=Math.min(due,s.credit||0);x.ms+=s.arrears||0}});
+    t.a={p:t.d.p+t.m.p,fe:t.d.fe+t.m.fe,fc:t.d.fc+t.m.fc,ms:t.d.ms+t.m.ms};return t;
+  }
+  /* ---- Thai -> Hebrew: screens are written in Thai; in Hebrew every Thai phrase is swapped. Names stay as typed. ---- */
+  var DIC={'วันนี้':'היום','ลูกหนี้':'לווים','สรุป':'סיכום','เงินสด':'מזומן','โอน':'העברה','ไม่จ่าย':'לא שילם','อัปเดตประจำวัน':'עדכון יומי','ยังไม่มีลูกหนี้':'עדיין אין לווים','รับแล้ววันนี้':'התקבל היום','จากที่ต้องได้วันนี้':'מתוך מה שצריך להתקבל היום','ติ๊กแล้ว':'סומנו','จาก':'מתוך','โอนเข้าบัญชี':'העברה לחשבון','รอบที่':'סבב','ยังค้าง':'עוד חייב','จ่ายครบแล้ว':'שולם במלואו','ต้องเก็บวันนี้':'לגבות היום','ติ๊กครบทุกคนแล้ววันนี้':'כולם סומנו היום','ค้างจ่าย':'בפיגור','รายวัน':'יומי','รายเดือน':'חודשי','วัน':'ימים','ค้าง':'חוב','งวด':'תשלומים','ติ๊กแล้ววันนี้':'סומנו היום','วันนี้ไม่มีใครต้องจ่าย':'אף אחד לא צריך לשלם היום','วันที่':'יום','เหลืออีก':'נשארו','ค่าธรรมเนียม':'עמלה','ค่าธรรมเนียมเดือนนี้':'עמלת החודש','ค้างจากก่อนหน้า':'חוב קודם','ค้นหาชื่อ':'חיפוש לפי שם','ทั้งหมด':'הכול','ใกล้กำหนด':'מועד קרוב','ปกติ':'תקין','ปิดแล้ว':'נסגר','ไม่มีรายการ':'אין רשומות','เริ่ม':'מתחיל','วันละ':'ליום','เงินต้น':'קרן','กลับ':'חזרה','ค้างรวม':'חוב כולל','ไม่มียอดค้าง':'אין חוב','ยอดคืน':'להחזר','จ่ายแล้ว':'שולם','คงเหลือ':'נשאר','ช่วงจ่าย':'תקופת תשלום','เขียว':'ירוק','น้ำเงิน':'כחול','เหลือง':'צהוב','จ่ายไม่ครบ':'שולם חלקית','แดง':'אדום','กรอบเหลือง':'מסגרת צהובה','จ่ายแค่ค่าธรรมเนียม':'עמלה בלבד','ต่อเดือน':'לחודש','เริ่มกู้':'תחילת ההלוואה','งวดถัดไป':'התשלום הבא','งวดที่ผ่านมา':'תשלומים קודמים','จ่ายบางส่วน':'שולם חלקית','งวดแรก':'תשלום ראשון','รับเงินล่าสุด':'תקבולים אחרונים','เดือนถัดไป':'החודש הבא','ถึงวันนี้)':'עד היום)','เดือนก่อน':'החודש הקודם','รับแล้ว':'התקבל','เดือนนี้':'החודש','ในเดือน':'בחודש','ถึงวันนี้':'עד היום','ทั้งเดือน':'כל החודש','ยอดค้างตอนนี้':'חוב פתוח עכשיו','ไม่มีใครค้าง':'אף אחד לא בפיגור','เงินต้นที่ปล่อยอยู่':'קרן בחוץ','ครบรอบภายใน':'סבבים שנגמרים תוך','รายการ':'רשימה','ตาราง':'טבלה','ชื่อ':'שם','ถัดไป':'הבא','รวม':'סה״כ','ต่อวัน':'ליום','กดที่ชื่อเพื่อเปิด':'לחיצה על שורה פותחת את הלווה','จ่ายรายวัน':'החזר יומי','จ่ายรายเดือน':'החזר חודשי','วันในรอบ':'יום בסבב','ครบรอบ':'סוף סבב','ค่าธรรมเนียม %':'עמלה %','วันจ่าย':'יום תשלום','ไม่มีลูกหนี้แบบนี้':'אין לווים מהסוג הזה',
+    'รอบปัจจุบัน':'הסבב הנוכחי','ประเภท':'סוג','ค่าธรรมเนียมที่คาด':'עמלה צפויה','ค่าธรรมเนียมสะสม':'עמלה שנגבתה','ค่าธรรมเนียมที่ขาด':'עמלה חסרה','ค่าธรรมเนียมที่คาดในรอบนี้':'עמלה צפויה בסבב','ค่าธรรมเนียมในเดือน':'עמלה בחודש','รับแล้วเดือนนี้':'התקבל החודש','รับแล้วในเดือน':'התקבל בחודש','จากที่ควรได้ถึงวันนี้':'מתוך מה שצריך להתקבל עד היום','จากที่ควรได้ทั้งเดือน':'מתוך מה שצריך להתקבל בכל החודש',
+    'ยังไม่ได้ติ๊ก':'עוד לא סומן','ตัวแทนเป็นคนติ๊กเอง':'רק הסוכן מסמן תשלומים','ตัวแทนยังไม่ได้เข้าใช้':'הסוכן עוד לא נכנס לספר','อัปเดตล่าสุด':'עודכן לאחרונה','ไม่เคย':'אף פעם','ค่าธรรมเนียมจากลูกหนี้ของตัวแทน':'העמלות שהסוכן גובה מהלווים שלו'};
+  var DICK=Object.keys(DIC).sort(function(a,b){return b.length-a.length});
+  function n1(n,one,many){return +n===1?one:n+' '+many}
+  var PRE=[[/ขาด (\d+) วัน/g,function(m,n){return +n===1?'חסר יום אחד':'חסרים '+n+' ימים'}],[/ค้าง (\d+) งวด/g,function(m,n){return +n===1?'חסר תשלום אחד':'חסרים '+n+' תשלומים'}],
+    [/ครบ 24 วันแล้ว/g,'נגמרו 24 הימים'],[/ครบ 24 วัน/g,'נגמרו 24 ימים'],[/24 วันของรอบนี้/g,'24 הימים של הסבב'],[/ทุกวันที่ (\d+)/g,'בכל $1 לחודש'],
+    [/(\d+) วัน(?![ก-๛])/g,function(m,n){return n1(n,'יום אחד','ימים')}],[/(\d+) งวด/g,function(m,n){return n1(n,'תשלום אחד','תשלומים')}],[/(\d+) คน/g,function(m,n){return n1(n,'לווה אחד','לווים')}]];
+  var RUN=/[ก-ฺเ-๛](?:[ก-ฺเ-๛ \.\(\)%–:,\/]*[ก-ฺเ-๛\.\)])?/g;
+  function tx(s){
+    if(!s||!/[ก-ฺเ-๛]/.test(s))return s;
+    PRE.forEach(function(p){s=s.replace(p[0],p[1])});
+    return s.replace(RUN,function(r){if(DIC[r]!=null)return DIC[r];for(var i=0;i<DICK.length;i++){var k=DICK[i];if(r.indexOf(k+' ')===0)return DIC[k]+r.slice(k.length)}return r});
+  }
+  function trWalk(root,names){
+    (function walk(n){
+      if(n.nodeType===3){var v=n.nodeValue,k=v.trim();if(!k||names[k])return;var t=tx(v);if(t!==v)n.nodeValue=t;return}
+      if(n.nodeType!==1)return;
+      ['placeholder','aria-label','title'].forEach(function(a){var v=n.getAttribute(a);if(v){var t=tx(v);if(t!==v)n.setAttribute(a,t)}});
+      for(var c=n.firstChild;c;c=c.nextSibling)walk(c);
+    })(root);
+  }
+  /* ---- views (read only) ---- */
+  function chipMark(m){return m==='c'?'<span class="k-mk c">✓ เงินสด</span>':m==='t'?'<span class="k-mk t">✓ โอน</span>':m==='x'?'<span class="k-mk x">✗ ไม่จ่าย</span>':'<span class="k-mk w">ยังไม่ได้ติ๊ก</span>'}
+  function open(id){return 'onclick="kbGo(\'card\',\''+id+'\')"'}
+  function vToday(B){
+    var TODAY=E.TODAY,due=[],done=[],late=[],ended=[],expect=0,got=0,cash=0,tr=0,marked=0,cnt=0;
+    B.loans.filter(live).forEach(function(l){var s=stat(B,l);
+      if(l.type==='d'&&s.ended){ended.push(s);return}
+      if(s.dueToday>0){cnt++;expect+=s.dueToday;if(s.todayMark){marked++;done.push(s)}else due.push(s)}
+      else if(s.arrears>0.5)late.push(s)});
+    B.pays.forEach(function(p){if(p.date===TODAY&&p.m!=='x'){got+=+p.amount||0;if(p.m==='c')cash+=+p.amount||0;else tr+=+p.amount||0}});
+    var d=new Date(),h='<div class="k-h2"><small>อัปเดตประจำวัน</small><b>วันนี้ '+wd(d.getDay())+' '+thD(TODAY)+'</b></div>';
+    if(!B.loans.length)return h+'<div class="k-empty">ยังไม่มีลูกหนี้</div>';
+    var pc=expect?Math.min(100,Math.round(got/expect*100)):0;
+    h+='<div class="k-hero"><span>รับแล้ววันนี้</span><b>'+money(got)+'</b><div class="k-bar"><i style="width:'+pc+'%"></i></div><small>จากที่ต้องได้วันนี้ '+money(expect)+' · ติ๊กแล้ว '+marked+' จาก '+cnt+' คน</small></div>';
+    h+='<div class="k-pm"><div>เงินสด<b>'+money(cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(tr)+'</b></div></div>';
+    h+='<div class="k-note">🔒 ตัวแทนเป็นคนติ๊กเอง</div>';
+    if(ended.length){h+='<div class="k-sec">ครบ 24 วันแล้ว</div>';ended.forEach(function(s){var l=s.l;
+      h+='<button class="k-it" '+open(l.id)+'><span class="k-ih"><b>'+esc(l.name)+'</b><span class="k-tag">รอบที่ '+(l.cycle||1)+'</span></span><span class="k-sub'+(s.remaining>0.5?' late':'')+'">'+(s.remaining>0.5?'ยังค้าง '+money(s.remaining):'จ่ายครบแล้ว')+'</span></button>'})}
+    if(due.length){h+='<div class="k-sec">ต้องเก็บวันนี้ ('+due.length+')</div>';due.forEach(function(s){h+=item(s)})}
+    else if(cnt)h+='<div class="k-ok">✓ ติ๊กครบทุกคนแล้ววันนี้</div>';
+    if(late.length){h+='<div class="k-sec">ค้างจ่าย</div>';late.forEach(function(s){var l=s.l;
+      h+='<button class="k-it" '+open(l.id)+'><span class="k-ih"><b>'+esc(l.name)+'</b><span class="k-tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?'รายวัน':'รายเดือน')+'</span><span class="k-amt late">'+money(s.arrears)+'</span></span><span class="k-sub">'+(l.type==='d'?'ขาด '+s.miss+' วัน':'ค้าง '+s.miss+' งวด')+'</span></button>'})}
+    if(done.length){h+='<div class="k-sec">ติ๊กแล้ววันนี้</div>';done.forEach(function(s){h+=item(s,true)})}
+    if(!cnt&&!late.length&&!ended.length)h+='<div class="k-empty">วันนี้ไม่มีใครต้องจ่าย</div>';
+    return h;
+  }
+  function item(s,isDone){var l=s.l,sub;
+    if(l.type==='d')sub='วันที่ '+s.idx+' จาก 24 · เหลืออีก '+(24-s.idx)+' วัน';
+    else sub=s.todayDue&&s.todayDue.shift?'ค่าธรรมเนียม '+s.todayDue.days+' วัน':'ค่าธรรมเนียมเดือนนี้';
+    return '<button class="k-it'+(isDone?' done':'')+'" '+open(l.id)+'><span class="k-ih"><b>'+esc(l.name)+'</b><span class="k-tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?'รายวัน '+s.idx+'/24':'รายเดือน')+'</span><span class="k-amt">'+money(s.dueToday)+'</span></span><span class="k-sub">'+sub+'</span>'+(s.arrears>0.5?'<span class="k-sub late">ค้างจากก่อนหน้า '+money(s.arrears)+'</span>':'')+'<span class="k-mrow">'+chipMark(s.todayMark)+'</span></button>';
+  }
+  function kind(s){var TODAY=E.TODAY;if(s.arrears>0.5)return 'late';if(s.l.type==='d'&&s.ended)return 'end';if(s.next&&diff(TODAY,s.next)<=3&&!(s.todayMark&&s.todayMark!=='x'))return 'due';return 'ok'}
+  function vList(B){
+    var TODAY=E.TODAY,all=B.loans.map(function(l){return stat(B,l)}),lv=all.filter(function(s){return live(s.l)}),cl=all.filter(function(s){return !live(s.l)});
+    var c={late:0,due:0,ok:0};lv.forEach(function(s){var k=kind(s);if(k==='late')c.late++;else if(k==='due')c.due++;else c.ok++});
+    var h='<div class="k-h2"><b>ลูกหนี้ ('+lv.length+')</b></div><div class="k-chips" role="group">'+[['all','ทั้งหมด'],['late','ค้างจ่าย '+c.late],['due','ใกล้กำหนด '+c.due],['ok','ปกติ '+c.ok],['closed','ปิดแล้ว '+cl.length]].map(function(t){return '<button class="'+(BK.f===t[0]?'on':'')+'" aria-pressed="'+(BK.f===t[0])+'" onclick="BK.f=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div>';
+    var rows=(BK.f==='closed'?cl:lv).filter(function(s){if(BK.f==='all'||BK.f==='closed')return true;var k=kind(s);return BK.f==='ok'?(k==='ok'||k==='end'):k===BK.f});
+    rows.sort(function(a,b){var o={late:0,end:1,due:2,ok:3};return (o[kind(a)]-o[kind(b)])||(a.l.name<b.l.name?-1:1)});
+    h+='<div class="k-seg"><button class="'+(BK.lv!=='table'?'on':'')+'" onclick="BK.lv=\'cards\';render()">☰ รายการ</button><button class="'+(BK.lv==='table'?'on':'')+'" onclick="BK.lv=\'table\';render()">▦ ตาราง</button></div>';
+    if(!rows.length)return h+'<div class="k-empty">ไม่มีรายการ</div>';
+    if(BK.lv==='table'){
+      var red=function(v){return '<td class="n'+(v>0.5?' late':'')+'">'+money(v)+'</td>'},tr=function(l){return '<tr '+open(l.id)+'><td class="nm"><b>'+esc(l.name)+'</b></td>'};
+      var Dd=rows.filter(function(s){return s.l.type==='d'}),M=rows.filter(function(s){return s.l.type==='m'});
+      h+='<div class="k-sec">จ่ายรายวัน ('+Dd.length+')</div>';
+      if(Dd.length){var a={p:0,i:0,pd:0,rm:0,ar:0};Dd.forEach(function(s){a.p+=+s.l.principal||0;a.i+=live(s.l)&&!s.ended?s.inst:0;a.pd+=s.paid;a.rm+=s.remaining;a.ar+=s.arrears});
+        h+='<div class="k-tw"><table class="k-tb"><tr><th>ชื่อ</th><th>ค้าง</th><th>วันในรอบ</th><th>วันละ</th><th>จ่ายแล้ว</th><th>คงเหลือ</th><th>เงินต้น</th><th>ครบรอบ</th></tr>'+
+          '<tr class="tot"><td>รวม</td>'+red(a.ar)+'<td></td><td class="n">'+money(a.i)+'</td><td class="n">'+money(a.pd)+'</td><td class="n">'+money(a.rm)+'</td><td class="n">'+money(a.p)+'</td><td></td></tr>';
+        Dd.forEach(function(s){var l=s.l;h+=tr(l)+red(s.arrears)+'<td class="n">'+(!live(l)?'ปิดแล้ว':s.ended?'ครบ 24 วัน':s.idx?s.idx+'/24':'เริ่ม '+thD(s.days[0]))+'</td><td class="n">'+money(s.inst)+'</td><td class="n">'+money(s.paid)+'</td><td class="n">'+money(s.remaining)+'</td><td class="n">'+money(l.principal)+'</td><td class="n">'+thD(s.last)+'</td></tr>'});
+        h+='</table></div>'}
+      else h+='<div class="k-empty">ไม่มีลูกหนี้แบบนี้</div>';
+      h+='<div class="k-sec">จ่ายรายเดือน ('+M.length+')</div>';
+      if(M.length){var b={p:0,f:0,pd:0,ar:0};M.forEach(function(s){b.p+=+s.l.principal||0;b.f+=live(s.l)?s.fee:0;b.pd+=s.paid;b.ar+=s.arrears});
+        h+='<div class="k-tw"><table class="k-tb"><tr><th>ชื่อ</th><th>ค้าง</th><th>ต่อเดือน</th><th>ถัดไป</th><th>จ่ายแล้ว</th><th>เงินต้น</th><th>ค่าธรรมเนียม %</th><th>วันจ่าย</th></tr>'+
+          '<tr class="tot"><td>รวม</td>'+red(b.ar)+'<td class="n">'+money(b.f)+'</td><td></td><td class="n">'+money(b.pd)+'</td><td class="n">'+money(b.p)+'</td><td></td><td></td></tr>';
+        M.forEach(function(s){var l=s.l,nd=s.nextDue;h+=tr(l)+red(s.arrears)+'<td class="n">'+money(s.fee)+'</td><td class="n">'+(!live(l)?'ปิดแล้ว':s.next===TODAY?'วันนี้':s.next?thD(s.next):'')+'</td><td class="n">'+money(s.paid)+'</td><td class="n">'+money(l.principal)+'</td><td class="n">'+(+l.rate)+'%</td><td class="n">'+(nd?+nd.date.slice(8):+l.start.slice(8))+'</td></tr>'});
+        h+='</table></div>'}
+      else h+='<div class="k-empty">ไม่มีลูกหนี้แบบนี้</div>';
+      return h+'<div class="k-note">กดที่ชื่อเพื่อเปิด</div>';
+    }
+    rows.forEach(function(s){var l=s.l,k=kind(s),chip;
+      if(!live(l))chip='<span class="k-chip off">ปิดแล้ว</span>';
+      else if(k==='late')chip='<span class="k-chip late">ค้าง '+money(s.arrears)+'</span>';
+      else if(k==='end')chip='<span class="k-chip due">ครบ 24 วัน</span>';
+      else if(l.type==='d')chip='<span class="k-chip'+(s.todayMark&&s.todayMark!=='x'?'':' due')+'">'+(s.idx?'วันที่ '+s.idx+'/24':'เริ่ม '+thD(s.days[0]))+'</span>';
+      else chip='<span class="k-chip'+(k==='due'?' due':'')+'">'+(s.next===TODAY?'วันนี้':s.next?thD(s.next):'')+'</span>';
+      h+='<button class="k-row" '+open(l.id)+'><span class="k-av">'+esc(first(l.name))+'</span><span class="k-rt"><b>'+esc(l.name)+'</b><span>'+(l.type==='d'?'รายวัน · วันละ '+money(dInst(l)):'รายเดือน · ทุกวันที่ '+(+((s.nextDue||{}).date||l.start).slice(8)))+' · เงินต้น '+money(l.principal)+'</span></span>'+chip+'</button>'});
+    return h;
+  }
+  function vCard(B,id){
+    var TODAY=E.TODAY,l=B.loans.filter(function(x){return x.id===id})[0];if(!l){BK.v='list';return vList(B)}
+    var s=stat(B,l),h='<button class="back" onclick="kbGo(\'list\')">'+T('→ חזרה לרשימה','← กลับ')+'</button><div class="k-h2"><b>'+esc(l.name)+'</b></div>';
+    if(!live(l))h+='<div class="k-ok off">ปิดแล้ว '+thDY(l.closed)+'</div>';
+    if(s.arrears>0.5)h+='<div class="k-debt">ค้างรวม '+money(s.arrears)+(l.type==='d'?' (ขาด '+s.miss+' วัน)':' ('+s.miss+' งวด)')+'</div>';
+    else if(live(l))h+='<div class="k-ok">✓ ไม่มียอดค้าง</div>';
+    if(l.type==='d'){
+      h+='<div class="k-card"><div class="k-g2"><div><span>รอบที่ '+(l.cycle||1)+' · รายวัน 24 วัน</span><b>เงินต้น '+money(l.principal)+'</b></div><div><span>ค่าธรรมเนียม '+(+l.rate)+'%</span><b>ยอดคืน '+money(s.total)+'</b></div>'+
+        '<div><span>จ่ายแล้ว</span><b>'+money(s.paid)+'</b></div><div><span>คงเหลือ</span><b>'+money(s.remaining)+'</b></div><div><span>วันละ</span><b>'+money(s.inst)+'</b></div><div><span>ช่วงจ่าย</span><b>'+thD(s.days[0])+' – '+thD(s.last)+'</b></div></div></div>';
+      h+='<div class="k-card"><div class="k-sec" style="margin-top:0">24 วันของรอบนี้</div><div class="k-dots">'+s.dayStat.map(function(x,i){return '<span class="'+x.st+'" title="'+thD(x.d)+'">'+(i+1)+'</span>'}).join('')+'</div>'+
+        '<div class="k-lg">เขียว = เงินสด · น้ำเงิน = โอน · เหลือง = จ่ายไม่ครบ · แดง = ไม่จ่าย · กรอบเหลือง = วันนี้</div></div>';
+    }else{
+      var nd=s.nextDue;
+      h+='<div class="k-card"><div class="k-g2"><div><span>รายเดือน · จ่ายแค่ค่าธรรมเนียม</span><b>เงินต้น '+money(l.principal)+'</b></div><div><span>ค่าธรรมเนียม '+(+l.rate)+'% ต่อเดือน</span><b>'+money(s.fee)+'</b></div>'+
+        '<div><span>เริ่มกู้</span><b>'+thDY(l.start)+'</b></div><div><span>งวดถัดไป</span><b>'+(nd?thD(nd.date)+' · '+money(nd.amount):'-')+'</b></div></div></div>';
+      var due=s.dues.filter(function(d){return d.date<=TODAY}),past=due.slice(-6),left=s.paid,cover={};
+      due.forEach(function(d){if(left+0.5>=d.amount){cover[d.date]='ok';left-=d.amount}else if(left>0.5){cover[d.date]='part';left=0}else cover[d.date]='no'});
+      h+='<div class="k-card"><div class="k-sec" style="margin-top:0">งวดที่ผ่านมา</div>'+(past.length?past.reverse().map(function(d){var c=cover[d.date];return '<div class="k-rx'+(c==='no'&&d.date<TODAY?' late':'')+'"><b>'+thDY(d.date)+(d.shift?' ('+d.days+' วัน)':'')+'</b><span>'+money(d.amount)+' · '+(c==='ok'?'✓ จ่ายแล้ว':c==='part'?'จ่ายบางส่วน':d.date===TODAY?'วันนี้':'ไม่จ่าย')+'</span></div>'}).join(''):'<div class="k-note">งวดแรก '+thDY(nd?nd.date:l.start)+'</div>')+'</div>';
+    }
+    var ps=s.ps.filter(function(p){return p.m!=='x'}).slice().sort(function(a,b){return a.date<b.date?1:-1}).slice(0,8);
+    if(ps.length)h+='<div class="k-card"><div class="k-sec" style="margin-top:0">รับเงินล่าสุด</div>'+ps.map(function(p){return '<div class="k-rx"><b>'+thD(p.date)+'</b><span>'+(p.m==='c'?'เงินสด':'โอน')+' · '+money(p.amount)+'</span></div>'}).join('')+'</div>';
+    return h;
+  }
+  function vSum(B){
+    var TODAY=E.TODAY,ym=BK.m||TODAY.slice(0,7),t=monthNums(B,ym),b=bookNums(B),cur=ym===TODAY.slice(0,7),pc=t.expect?Math.min(100,Math.round(t.got/t.expect*100)):0;
+    var prevM=mkDate(+ym.slice(0,4),+ym.slice(5,7)-2,1).slice(0,7),nextM=mkDate(+ym.slice(0,4),+ym.slice(5,7),1).slice(0,7);
+    var h='<div class="k-mnav"><button onclick="BK.m=\''+prevM+'\';render()" aria-label="เดือนก่อน">'+T('›','‹')+'</button><b>'+thMon(ym)+(cur?' (ถึงวันนี้)':'')+'</b><button onclick="BK.m=\''+nextM+'\';render()" '+(cur?'disabled':'')+' aria-label="เดือนถัดไป">'+T('‹','›')+'</button></div>';
+    h+='<div class="k-hero"><span>รับแล้ว'+(cur?'เดือนนี้':'ในเดือน')+'</span><b>'+money(t.got)+'</b><div class="k-bar"><i style="width:'+pc+'%"></i></div><small>จากที่ควรได้'+(cur?'ถึงวันนี้':'ทั้งเดือน')+' '+money(t.expect)+'</small></div>';
+    h+='<div class="k-pm"><div>เงินสด<b>'+money(t.cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(t.tr)+'</b></div></div>';
+    var c=cycNums(B),row=function(nm,x,tot){return '<tr'+(tot?' class="tot"':'')+'><td class="nm"><b>'+nm+'</b></td><td class="n">'+money(x.p)+'</td><td class="n">'+money(x.fe)+'</td><td class="n">'+money(x.fc)+'</td><td class="n'+(x.ms>0.5?' late':'')+'">'+money(x.ms)+'</td></tr>'};
+    h+='<div class="k-sec">รอบปัจจุบัน</div><div class="k-note" style="margin-top:-6px">ค่าธรรมเนียมจากลูกหนี้ของตัวแทน</div><div class="k-tw"><table class="k-tb"><tr><th>ประเภท</th><th>เงินต้น</th><th>ค่าธรรมเนียมที่คาด</th><th>ค่าธรรมเนียมสะสม</th><th>ค่าธรรมเนียมที่ขาด</th></tr>'+row('รวม',c.a,1)+row('รายวัน',c.d)+row('รายเดือน',c.m)+'</table></div>';
+    h+='<div class="k-card"><div class="k-sec" style="margin-top:0">ยอดค้างตอนนี้ '+money(b.arrears)+'</div>'+(b.late.length?b.late.map(function(s){return '<button class="k-rx late" '+open(s.l.id)+'><b>'+esc(s.l.name)+'</b><span>'+(s.l.type==='d'?'ขาด '+s.miss+' วัน':'ค้าง '+s.miss+' งวด')+' · '+money(s.arrears)+'</span></button>'}).join(''):'<div class="k-note">ไม่มีใครค้าง 👍</div>')+'</div>';
+    h+='<div class="k-card"><div class="k-g2"><div><span>เงินต้นที่ปล่อยอยู่</span><b>'+money(b.out)+'</b></div><div><span>ลูกหนี้</span><b>'+b.n+' คน</b></div><div><span>ครบรอบภายใน 7 วัน</span><b>'+b.endWeek+' คน</b></div><div><span>ค่าธรรมเนียมในเดือน</span><b>'+money(t.fee)+'</b></div></div></div>';
+    return h;
+  }
+  E.view=function(B){E.TODAY=localToday();B.loans=B.loans||[];B.pays=B.pays||[];
+    if(BK.v==='card')return vCard(B,BK.id);if(BK.tab==='list')return vList(B);if(BK.tab==='sum')return vSum(B);return vToday(B)};
+  E.nums=function(B){E.TODAY=localToday();return {b:bookNums(B||{loans:[],pays:[]}),t:monthNums(B||{loans:[],pays:[]},E.TODAY.slice(0,7))}};
+  E.tr=trWalk;E.first=first;
+  return E;
+})();
+
+/* load (or refresh) one agent's book from the cloud; Eldad's account reads every book (ag_is_admin) */
+async function kbLoad(id){
+  if(!cloud.sb||!cloud.user||kbLoad.busy[id])return;kbLoad.busy[id]=1;
+  try{
+    var a=await cloud.sb.from('ag_agents').select('id,name,code,user_id').eq('id',id).maybeSingle();
+    if(a.error)AGB[id]={err:a.error.message};
+    else if(!a.data)AGB[id]={gone:true};
+    else{var s=await cloud.sb.from('ag_state').select('data,updated_at').eq('agent_id',id).maybeSingle();
+      var B=(s.data&&s.data.data)||{loans:[],pays:[]};B.loans=B.loans||[];B.pays=B.pays||[];
+      AGB[id]={B:B,agent:a.data,at:s.data?s.data.updated_at:null,err:s.error?s.error.message:''}}
+  }catch(e){AGB[id]={err:String(e&&e.message||e)}}
+  kbLoad.busy[id]=0;
+  if(route.v==='p'){var p=person(route.id);if(p&&p.ag===id)render()}else if(route.v==='home')renderHome();
+}
+kbLoad.busy={};
+function kbGo(v,id){BK.v=v;BK.id=id||null;if(v==='list')BK.tab='list';render();window.scrollTo(0,0)}
+function kbTab(t){BK.tab=t;BK.v=t;BK.id=null;render();var b=$('kbody');if(b&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){b.classList.remove('k-in');void b.offsetWidth;b.classList.add('k-in')}}
+function kbLang(l){BKL=l;lsSet('yd2.bklang',l);render()}
+
+/* the locked card: the money Eldad gave this agent. Only Eldad changes it (in "מול אלדד"). */
+function lockCard(pid){
+  var p=person(pid),ls=loansOf(pid),t=personStats(pid),h='<div class="k-lock"><div class="k-lh"><b>🔒 '+T('הכסף מאלדד','เงินจากเอลดาด')+'</b><span>'+T('נקבע רק על ידי אלדד','กำหนดโดยเอลดาดเท่านั้น')+'</span></div>';
+  if(!ls.length)return h+'<div class="k-lrow">'+T('עוד אין כסף מאלדד','ยังไม่มีเงินจากเอลดาด')+'</div></div>';
+  h+='<div class="k-lbig"><span>'+T('קרן מאלדד היום','เงินต้นจากเอลดาดตอนนี้')+'</span><b>'+money(t.principal)+'</b></div>';
+  ls.forEach(function(l,i){var c=calcLoan(l),per=c.per,r=pct(per.rate),line;
+    if(l.free)line=T('חוב בלי עמלה','หนี้ไม่มีค่าธรรมเนียม')+' · '+money(c.principal);
+    else if(per.mode==='acc')line=money(c.principal)+' · '+T('הקרן גדלה כל חודש ב-'+r+' (העמלה נוספת לקרן)','เงินต้นเพิ่มขึ้น '+r+' ทุกเดือน (ค่าธรรมเนียมบวกเข้าเงินต้น)');
+    else line=money(c.principal)+' · '+T('קרן קבועה, עמלה '+r+' לחודש = '+money(c.cur.fee),'เงินต้นคงที่ ค่าธรรมเนียม '+r+' ต่อเดือน = '+money(c.cur.fee))+
+      '<br>'+T('לסוכן '+pct(per.share)+' = '+money(c.cur.ag)+' · לאלדד '+money(c.cur.me),'ส่วนของตัวแทน '+pct(per.share)+' = '+money(c.cur.ag)+' · ส่งเอลดาด '+money(c.cur.me))+
+      (l.payDay?' · '+T('עד ה-'+l.payDay+' בחודש','ทุกวันที่ '+l.payDay):'');
+    var nx=(l.periods||[]).filter(function(x){return x.from>NOW}).sort(function(a,b){return a.from<b.from?-1:1})[0];
+    if(nx&&!l.free)line+='<br><i>'+T('מ'+mName(nx.from)+': ','ตั้งแต่ '+thM(nx.from)+': ')+(nx.mode==='acc'?T('צבירה '+pct(nx.rate),'สะสม '+pct(nx.rate)):T('תשלום '+pct(nx.rate)+', לסוכן '+pct(nx.share),'จ่ายทุกเดือน '+pct(nx.rate)+' ส่วนของตัวแทน '+pct(nx.share)))+'</i>';
+    h+='<div class="k-lrow"><small>'+T('הלוואה','เงินกู้')+' '+(i+1)+'</small><span>'+line+'</span></div>'});
+  if(t.me>0.5)h+='<div class="k-lsum"><span>'+T('לאלדד החודש','ส่งเอลดาดเดือนนี้')+'</span><b>'+money(t.me)+'</b>'+(t.recv>0.5?'<small>'+T('התקבל '+money(t.recv),'รับแล้ว '+money(t.recv))+'</small>':'')+'</div>';
+  if(t.arrears>0.5)h+='<div class="k-larr">'+T('חוב לאלדד מחודשים קודמים','ค้างส่งเอลดาดจากเดือนก่อน')+' '+money(t.arrears)+'</div>';
+  return h+'</div>';
+}
+/* "מול אלדד" in Thai: what the agent may see (no controls) */
+function eldadThai(pid){
+  var ls=loansOf(pid),months={};
+  ls.forEach(function(l){calcLoan(l).rows.forEach(function(r){var x=months[r.m]||(months[r.m]={me:0,recv:0,wv:0,acc:0});x.me+=r.me;x.recv+=r.recv;x.wv+=r.wv||0;if(r.mode==='acc')x.acc+=r.fee})});
+  var keys=Object.keys(months).sort().reverse().slice(0,12),h='<div class="k-sec">ทุกเดือน</div>';
+  if(!keys.length)return h+'<div class="k-empty">ยังไม่มีรายการ</div>';
+  h+='<div class="k-tw"><table class="k-tb"><tr><th>เดือน</th><th>ต้องส่ง</th><th>รับแล้ว</th><th>สถานะ</th></tr>';
+  keys.forEach(function(k){var x=months[k],st;
+    if(x.me<0.5&&x.acc>0)st='สะสม +'+money(x.acc);else if(x.recv+x.wv>=x.me-0.5)st='✓';else if(k===NOW)st='เดือนนี้';else st='ขาด '+money(x.me-x.recv-x.wv);
+    h+='<tr><td class="nm">'+thM(k)+'</td><td class="n">'+money(x.me)+'</td><td class="n">'+money(x.recv)+'</td><td class="n'+(/ขาด/.test(st)?' late':'')+'">'+st+'</td></tr>'});
+  return h+'</table></div>';
+}
+function renderBook(pid){
+  var p=person(pid);
+  if(BK.pid!==pid)BK={pid:pid,tab:p.ag?'today':'eldad',v:p.ag?'today':'eldad',id:null,f:'all',lv:BK.lv||'cards',m:null};
+  var th=BKL==='th',bk=p.ag?AGB[p.ag]:null;
+  if(p.ag&&!bk)kbLoad(p.ag);
+  var tabs=[['today',T('היום','วันนี้')],['list',T('לווים','ลูกหนี้')],['sum',T('סיכום','สรุป')],['eldad',T('מול אלדד','กับเอลดาด')]];
+  var h=(DRY?'<div class="dryb">מצב בדיקה: שום שינוי לא נשמר</div>':'')+'<div class="kb" style="'+pTint(pid)+'" lang="'+(th?'th':'he')+'" dir="'+(th?'ltr':'rtl')+'">'+
+    '<div class="k-bar0"><button class="back" onclick="go(\'home\')">'+T('→ סוכנים','← ตัวแทน')+'</button>'+
+    '<div class="k-lang" role="group" aria-label="שפה / ภาษา"><button class="'+(th?'':'on')+'" aria-pressed="'+!th+'" onclick="kbLang(\'he\')">עברית</button><button class="'+(th?'on':'')+'" aria-pressed="'+th+'" onclick="kbLang(\'th\')">ไทย</button></div></div>'+
+    '<div class="k-who"><span class="agb-av" aria-hidden="true">'+esc(letter(p.name))+'</span><div><small>'+T('ספר הסוכן','สมุดของตัวแทน')+'</small><h1>'+esc(p.name)+'</h1></div>'+(th?'':syncBadge())+'</div>'+
+    lockCard(pid)+
+    '<div class="k-tabs" role="tablist">'+tabs.map(function(t){var on=BK.tab===t[0];return '<button role="tab" aria-selected="'+on+'" class="'+(on?'on':'')+'" onclick="kbTab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div><div id="kbody">';
+  var body;
+  if(BK.tab==='eldad')body=th?eldadThai(pid):personPanel(pid);
+  else if(!p.ag)body='<div class="k-empty"><b>'+T('עוד לא משויך ספר לווים ל'+esc(p.name),'ยังไม่มีสมุดลูกหนี้')+'</b>'+(th?'':'<br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר</button>')+'</div>';
+  else if(!bk)body='<div class="k-empty">'+T('טוען את הספר…','กำลังโหลด…')+'</div>';
+  else if(bk.gone)body='<div class="k-empty">'+T('הספר שהיה משויך כבר לא קיים.','ไม่พบสมุด')+(th?'':'<br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר אחר</button>')+'</div>';
+  else if(bk.err&&!bk.B)body='<div class="k-empty">'+T('הספר לא נטען: ','โหลดไม่สำเร็จ: ')+esc(bk.err)+'<br><br><button class="btn sec2" onclick="delete AGB[\''+p.ag+'\'];render()">'+T('נסה שוב','ลองอีกครั้ง')+'</button></div>';
+  else{
+    body='';
+    if(!bk.agent.user_id)body+='<div class="k-warn">ตัวแทนยังไม่ได้เข้าใช้'+(th?'':' <button class="k-wa" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור</button>')+'</div>';
+    body+=AGE.view(bk.B);
+    body+='<div class="k-note">อัปเดตล่าสุด '+(bk.at?new Date(bk.at).toLocaleString(th?'th-TH':'he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'ไม่เคย')+' · <button class="k-ref" onclick="delete AGB[\''+p.ag+'\'];render()">'+T('רענון','รีเฟรช')+'</button></div>';
+  }
+  h+=body+'</div></div>';
+  $('view').innerHTML=h;
+  if(!th&&BK.tab!=='eldad'){var names={};names[p.name]=1;D.people.forEach(function(x){names[x.name]=1});if(bk&&bk.B)bk.B.loans.forEach(function(l){names[String(l.name).trim()]=1});AGE.tr($('kbody'),names)}
+}
+/* agent buttons on the home page: a short line from the agent's own book, when it is loaded */
+function agLine(p){var bk=p.ag&&AGB[p.ag];if(!bk||!bk.B)return '';var n=AGE.nums(bk.B);return n.b.n+' לווים'+(n.b.arrears>0.5?' · פיגור '+money(n.b.arrears):'')}
+
+/* ================= start ================= */
+load();readHash();render();checkLock();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(function(){});
+try{cloudInit()}catch(e){cloud.state='err';cloud.msg='טעינת הענן נכשלה'}
+</script>
+</body>
+</html>
