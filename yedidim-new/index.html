@@ -1618,6 +1618,56 @@ function loanFromLead(code){var inv=LD.inv.find(function(x){return x.code===code
    Tabs: today · borrowers · summary · with Eldad.
    Borrower tabs show the agent's own book (ag_state), read only here: only the agent marks payments.
    Engine copied once from the agents' book (agent/index.html): daily 24-day loans and monthly fee-only loans. */
+/* Thai name → Hebrew letters (by sound), used only when the screen is in Hebrew. Approximate on purpose: นก→נוק, หน่อย→נוי, รอส→רוס */
+var THHE=(function(){
+  var INI={'ก':'ק','ข':'ק','ฃ':'ק','ค':'ק','ฅ':'ק','ฆ':'ק','ง':'נג','จ':'ג׳','ฉ':'צ׳','ช':'צ׳','ฌ':'צ׳','ซ':'ס','ศ':'ס','ษ':'ס','ส':'ס','ญ':'י','ด':'ד','ฎ':'ד','ต':'ט','ฏ':'ט',
+    'ถ':'ת','ฐ':'ת','ท':'ת','ฑ':'ת','ฒ':'ת','ธ':'ת','น':'נ','ณ':'נ','บ':'ב','ป':'פ','ผ':'פ','พ':'פ','ภ':'פ','ฝ':'פ','ฟ':'פ','ม':'מ','ย':'י','ร':'ר','ล':'ל','ฬ':'ל','ว':'ו','ห':'ה','ฮ':'ה','อ':'א'};
+  var FIN={'ก':'ק','ข':'ק','ค':'ק','ฆ':'ק','ง':'נג','จ':'ט','ช':'ט','ซ':'ס','ส':'ס','ศ':'ס','ษ':'ס','ด':'ט','ต':'ט','ถ':'ט','ท':'ט','ธ':'ט','ฎ':'ט','ฏ':'ט','ฐ':'ט','ฑ':'ט','ฒ':'ט',
+    'น':'נ','ณ':'נ','ญ':'נ','ร':'ן','ล':'ל','ฬ':'ל','บ':'פ','ป':'פ','พ':'פ','ฟ':'פ','ภ':'פ','ม':'מ','ย':'י','ว':'ו'};
+  var AFT='ะัาำิีึืุู',SKIP='่้๊๋็ๆ',SON='นมยรลวงญ',isC=function(c){return c>='ก'&&c<='ฮ'};
+  function word(w){
+    var out=[],i=0,init=false,vow=false,closed=false,pendE=false,lead='';
+    var nx=function(j){while(j<w.length&&SKIP.indexOf(w[j])>=0)j++;return j};
+    var push=function(t,c){var last=out[out.length-1];if(last&&!last.c&&!c&&last.t===t)return;if(t==='א'&&last&&last.t==='א')return;out.push({t:t,c:!!c})};
+    var mark=[];
+    while(i<w.length){var ch=w[i];if(mark[i]==null)mark[i]=out.length;
+      if(SKIP.indexOf(ch)>=0){i++;continue}
+      /* ์ silences the consonant before it (with its vowel); in ทร์ / ตร์ both letters are silent */
+      if(ch==='์'){var c=i-1;while(c>0&&!isC(w[c]))c--;if(w[c]==='ร'&&c>1&&isC(w[c-1])&&mark[c-1]!=null)c--;if(mark[c]!=null)out.length=mark[c];closed=true;i++;continue}
+      if('เแโใไ'.indexOf(ch)>=0){lead=ch;init=false;vow=false;closed=false;pendE=false;i++;continue}
+      if(isC(ch)){var j=nx(i+1),n=w[j];
+        if(!init||closed){
+          if(closed){vow=false;pendE=false}closed=false;
+          if((ch==='ห'||(ch==='อ'&&n==='ย'))&&n&&SON.indexOf(n)>=0){i=j;continue}
+          push(INI[ch]||'',1);init=true;var ni=i+1;
+          var j2=nx(j+1);if(n&&'รลว'.indexOf(n)>=0&&j2<w.length&&AFT.indexOf(w[j2])>=0){push(INI[n],1);ni=j+1}
+          if(lead){vow=true;if(lead==='เ')pendE=true;else push(lead==='แ'?'א':lead==='โ'?'ו':'אי');lead=''}
+          i=ni;continue}
+        if(ch==='อ'&&!vow){push(pendE?'ה':'ו');vow=true;i++;continue}
+        if(ch==='ย'&&pendE&&out.length&&out[out.length-1].t==='י'){push('א');i++;continue}
+        if(n&&AFT.indexOf(n)>=0){closed=true;continue}
+        if(!vow)push('ו');
+        push(ch==='ว'?'ו':ch==='ย'?'י':(FIN[ch]||INI[ch]||''),1);closed=true;pendE=false;i++;continue}
+      if(AFT.indexOf(ch)>=0){vow=true;
+        if(ch==='ั'&&w[nx(i+1)]==='ว'){push('ו');push('א');i=nx(i+1)+1;continue}
+        if(ch==='า'&&pendE){push('או');pendE=false}
+        else if(ch==='ำ'){push('א');push('מ',1);closed=true}
+        else if('ะัา'.indexOf(ch)>=0){if(!pendE)push('א')}
+        else if('ิี'.indexOf(ch)>=0)push('י');
+        else push('ו');
+        i++;continue}
+      out.push({t:ch,c:false});i++}
+    if(pendE&&!closed)push('ה');
+    var s=out.map(function(o){return o.t}).join('').replace(/יי+/g,'י').replace(/וו+/g,'ו');
+    return s.replace(/נ$/,'ן').replace(/מ$/,'ם').replace(/צ$/,'ץ')}
+  function thHe(s){s=String(s==null?'':s);return /[ก-๛]/.test(s)?s.replace(/[ก-๛]+/g,word):s}
+  /* translate a text, keeping the given Thai names out of the dictionary and writing them in Hebrew letters */
+  function protect(v,names,tx){var ph=[];
+    names.forEach(function(nm){if(nm&&/[ก-๛]/.test(nm)&&v.indexOf(nm)>=0){v=v.split(nm).join('\u0001'+ph.length+'\u0002');ph.push(nm)}});
+    v=tx(v);v=v.replace(/\u0001(\d+)\u0002/g,function(m,k){return thHe(ph[+k])});
+    if(/^\s*[ก-ฮ]\s*$/.test(v))v=thHe(v);return v}
+  return {he:thHe,protect:protect};
+})();
 var BKL=(function(){try{return localStorage.getItem('yd2.bklang')||'he'}catch(e){return 'he'}})();
 function T(he,th){return BKL==='th'?th:he}
 var BK={pid:null,tab:'today',v:'today',id:null,f:'all',lv:'cards',m:null};
@@ -1734,8 +1784,9 @@ var AGE=(function(){
     return s.replace(RUN,function(r){if(DIC[r]!=null)return DIC[r];for(var i=0;i<DICK.length;i++){var k=DICK[i];if(r.indexOf(k+' ')===0)return DIC[k]+r.slice(k.length)}return r});
   }
   function trWalk(root,names){
+    var list=Object.keys(names).filter(function(x){return /[ก-๛]/.test(x)}).sort(function(a,b){return b.length-a.length});
     (function walk(n){
-      if(n.nodeType===3){var v=n.nodeValue,k=v.trim();if(!k||names[k])return;var t=tx(v);if(t!==v)n.nodeValue=t;return}
+      if(n.nodeType===3){var v=n.nodeValue,k=v.trim();if(!k)return;var t=THHE.protect(v,list,tx);if(t!==v)n.nodeValue=t;return}
       if(n.nodeType!==1)return;
       ['placeholder','aria-label','title'].forEach(function(a){var v=n.getAttribute(a);if(v){var t=tx(v);if(t!==v)n.setAttribute(a,t)}});
       for(var c=n.firstChild;c;c=c.nextSibling)walk(c);
@@ -2222,7 +2273,7 @@ function dxListHtml(){var L=(D.dx||[]).slice().sort(function(a,b){return (b.upd|
     '<button class="row" onclick="dxFor({k:\'x\'},\'\')"><div><b>+ אבחון חדש</b><span>לבעל עסק שעוד לא במערכת</span></div><span class="chev">‹</span></button></div>'}
 /* a borrower in an agent's book (from the borrower card) */
 function dxBorrower(lid){var p=person(BK.pid);if(!p||!p.ag)return;var bk=AGB[p.ag],l=bk&&bk.B&&bk.B.loans.find(function(x){return x.id===lid});if(!l)return;
-  dxFor({k:'b',ag:p.ag,loan:lid},String(l.name).trim()+' · לווה של '+p.name)}
+  dxFor({k:'b',ag:p.ag,loan:lid},THHE.he(String(l.name).trim())+' · לווה של '+p.name)}
 /* an applicant: income, debts and the monthly repayment of the loan he asks for come from the questionnaire */
 function dxLead(code){var inv=LD.inv.find(function(x){return x.code===code});if(!inv)return;var app=appOf(code),A=(app&&app.answers)||{},R=(app&&app.review)||{};
   var amt=nz(A.amount),mo=nz(A.months)||12,rate=nz(R.rate);if(rate==null)rate=20;
