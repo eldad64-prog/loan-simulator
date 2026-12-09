@@ -1898,22 +1898,20 @@ function demoApply(){
   var pad=function(n){return (n<10?'0':'')+n},iso=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},T0=new Date();
   var ago=function(k){var d=new Date(T0);d.setDate(d.getDate()-k);return iso(d)};
   var B={rev:1,loans:[],pays:[]},n=0,u=function(){return 'm'+(n++)};
-  /* daily loans: [name, principal, days since the loan, pattern of the past days: c cash, t transfer, x not paid, - nothing marked] */
-  [['นก',10000,12,'cccccctcccc'],['แอน',8000,9,'ttttttxt'],['บี',12000,15,'ccxcc-cxccxccc'],['ตาล',6000,6,'ccccc'],['ฝน',15000,20,'tttttttttttttttttt-'],
-   ['เก่ง',5000,4,'cxx'],['หน่อย',10000,25,'ccccccccccccccccccccccc'],['ต้น',9000,2,'c']].forEach(function(r){
-    var l={id:u(),name:r[0],phone:'',type:'d',principal:r[1],rate:20,start:ago(r[2]),method:'c',cycle:1,created:ago(r[2])};B.loans.push(l);
-    var inst=Math.round(r[1]*1.2/24*100)/100;
-    r[3].split('').forEach(function(m,i){var d=ago(r[2]-1-i);if(i>=24||m==='-')return;B.pays.push({id:u(),loan:l.id,for:d,date:d,amount:m==='x'?0:inst,m:m,auto:1})});
-  });
-  /* monthly loans (fee only): [name, principal, rate, months ago, months paid] */
-  [['ปุ๊ก',30000,15,3,3],['ส้ม',20000,20,2,1],['แจ็ค',25000,15,1,1],['มด',40000,10,4,3]].forEach(function(r){
-    var s=new Date(T0);s.setMonth(s.getMonth()-r[3]);s.setDate(Math.min(s.getDate(),28));
-    var l={id:u(),name:r[0],phone:'',type:'m',principal:r[1],rate:r[2],start:iso(s),method:'t',cycle:1,created:iso(s)};B.loans.push(l);
-    for(var k=1;k<=r[4];k++){var d=new Date(s);d.setMonth(d.getMonth()+k);if(d>T0)break;B.pays.push({id:u(),loan:l.id,for:null,date:iso(d),amount:r[1]*r[2]/100,m:'t'})}
+  /* Bom works only with monthly loans: the borrower pays interest every month and the principal stays fixed until it is returned.
+     [name, principal, monthly rate %, days since the loan, pattern per past due date: c cash, t transfer, x not paid, - nothing marked, L paid late (cash, 3 days after)] */
+  [['นก',30000,10,95,'ccc'],['แอน',20000,15,64,'tt'],['บี',50000,10,130,'ccxc'],['ตาล',15000,20,40,'c'],['ฝน',40000,10,185,'tttttt'],
+   ['เก่ง',10000,20,70,'x-'],['หน่อย',25000,15,150,'cLcLc'],['ต้น',35000,10,33,'t'],['ปุ๊ก',30000,15,100,'ccL'],['ส้ม',20000,20,58,'cx'],
+   ['แจ็ค',25000,15,20,''],['มด',40000,10,125,'tttt']].forEach(function(r){
+    var st=ago(r[3]);if(+st.slice(8)>28)st=st.slice(0,8)+'28';var l={id:u(),name:r[0],phone:'',type:'m',principal:r[1],rate:r[2],start:st,method:/t/.test(r[4])?'t':'c',cycle:1,created:st};B.loans.push(l);
+    var fee=r[1]*r[2]/100,s=new Date(st+'T12:00:00');
+    r[4].split('').forEach(function(m,i){var d=new Date(s);d.setMonth(d.getMonth()+i+1);var dd=iso(d);if(dd>iso(T0)||m==='-')return;
+      var on=dd;if(m==='L'){var x=new Date(d);x.setDate(x.getDate()+3);on=iso(x)>iso(T0)?iso(T0):iso(x);m='c'}
+      B.pays.push({id:u(),loan:l.id,for:dd,date:on,amount:m==='x'?0:fee,m:m})});
   });
   var ids=['1100700123451','3830100456782','1839900112233','3100500778894','1209700334455','3840200991126','1101800556677','3830500223348','1100200667789','3849900445510','1103700889912','3101200334413'];
   B.loans.forEach(function(l,i){l.idno=ids[i%ids.length]});
-  B.loans[11].idno=B.loans[0].idno;B.loans[11].name=B.loans[0].name; /* the same person took a daily and a monthly loan */
+  B.loans[11].idno=B.loans[0].idno;B.loans[11].name=B.loans[0].name; /* the same person took two loans */
   B.pays.forEach(function(q,i){if(q.for&&i%5===2){var dd=new Date(q.for+'T12:00:00');dd.setDate(dd.getDate()+2);var s2=iso(dd);if(s2<=iso(T0))q.date=s2}});
   AGB[id]={B:B,agent:{id:id,name:'บูม',code:'demo',user_id:'demo'},at:new Date().toISOString(),demo:true};
 }
