@@ -809,6 +809,7 @@ function start(){
   if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
   if(!window.supabase){$('app').innerHTML='<div class="gate"><h1>ไม่มีอินเทอร์เน็ต</h1><p>ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</p></div>';return}
+  if(FROM_YD){try{var pd=window.parent!==window&&window.parent.agDemoBook?window.parent.agDemoBook(WANT_SEL):null;if(pd){ADM={agents:[pd.agent],books:{},sel:null};ADM.books[pd.agent.id]=pd.B;viewAs(pd.agent.id);return}}catch(e){}}
   if(FROM_YD){ /* from Yedidim: borrow Yedidim's live login (asked from the Yedidim window itself), never an old book login */
     $('app').innerHTML='<div class="empty">טוען את הספר…</div>';
     ydSession().then(function(yd){
