@@ -1205,6 +1205,7 @@ async function cloudPull(){
   var r=await cloud.sb.from(TABLE).select('data,rev,updated_at').eq('owner_id',cloud.user.id).maybeSingle();
   if(r.error){cloud.state='err';cloud.msg=r.error.code==='42P01'||/does not exist|schema cache/i.test(r.error.message)?'הענן של האפליקציה החדשה עוד לא הוגדר. נגדיר אותו יחד.':'קריאה מהענן נכשלה: '+r.error.message;return render()}
   if(DRY&&r.data&&r.data.data&&!cloudPull.dryDone){cloudPull.dryDone=1;D=r.data.data;D.rev=0;lsSet(KEY,JSON.stringify(D));cloud.base=+r.data.rev||0;cloud.state='ok';demoApply();return render()}
+  if(DRY){cloud.state='ok';return render()} /* test mode: keep the test copy, never reload over it */
   if(r.data&&r.data.data&&(+r.data.rev||0)>(+D.rev||0)){D=r.data.data;lsSet(KEY,JSON.stringify(D));cloud.base=+r.data.rev||0;toast('נטען מהענן')}
   else if(!r.data||(+D.rev||0)>(+r.data.rev||0)){cloud.base=r.data?+r.data.rev||0:0;await cloudPush()}
   else cloud.base=+r.data.rev||0;
