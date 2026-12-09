@@ -585,6 +585,7 @@ function renderPerson(pid){
   if(info.length)h+='<div class="pinfos">'+info.join('')+'</div>';
   if(p.note)h+='<p class="ex" style="text-align:right;margin:-6px 0 12px">'+esc(p.note)+'</p>';
   h+='<button class="btn sec2 full" style="margin-bottom:10px" onclick="openPerson(\''+pid+'\')">✏️ עדכון פרטים של '+esc(p.name)+'</button>';
+  h+='<button class="btn sec2 full" style="margin-bottom:10px" onclick="openAgBook(\''+pid+'\')">📒 ספר הסוכן של '+esc(p.name)+'</button>';
   if(ls.some(function(l){return !l.free}))h+='<button class="btn sec2 full" style="margin-bottom:12px" onclick="showAgent(\''+pid+'\')">הצג ל'+esc(p.name)+' את התיק שלו (מסך בתאית)</button>';
   if(t.n===1){}
   else if(t.n&&t.acc===t.n)h+='<div class="trio white" style="margin-bottom:10px;grid-template-columns:1fr 1fr"><div><span>קרן בחוץ</span><b>'+money(t.principal)+'</b></div><div><span>נוסף לקרן בחודש</span><b style="color:var(--blue)">'+money(t.fee)+'</b></div></div>';
@@ -765,6 +766,22 @@ function planHtml(l){
 /* ================= sheets ================= */
 function openSheet(html){$('sheet').innerHTML='<div class="grab"></div>'+html;$('sheet').hidden=false;$('veil').hidden=false;var f=$('sheet').querySelector('input,select,textarea');if(f&&window.innerWidth>700)f.focus()}
 function closeSheet(){$('sheet').hidden=true;$('veil').hidden=true}
+/* Agent's own debt book (agent tool, ag_* tables). First time: link this person to one of the books. */
+function agBookGo(id){location.href='../agent/?a='+encodeURIComponent(id)+'&from=yd'}
+async function openAgBook(pid){
+  var p=person(pid);if(!p)return;
+  if(p.ag)return agBookGo(p.ag);
+  if(!cloud.sb||!cloud.user){toast('צריך חיבור לענן כדי לפתוח את הספר');return}
+  openSheet('<h2>ספר הסוכן של '+esc(p.name)+'</h2><p class="ex">טוען את הספרים…</p>');
+  var r=await cloud.sb.from('ag_agents').select('id,name,user_id').order('created_at');
+  if(r.error){openSheet('<h2>לא נטען</h2><p class="ex">'+esc(r.error.message)+'</p><button class="btn ghost full" onclick="closeSheet()">סגור</button>');return}
+  var taken={};D.people.forEach(function(x){if(x.ag&&x.id!==pid)taken[x.ag]=x.name});
+  var list=(r.data||[]).filter(function(a){return !taken[a.id]});
+  openSheet('<h2>איזה ספר שייך ל'+esc(p.name)+'?</h2><p class="ex" style="text-align:right">בוחרים פעם אחת, ומאז הכפתור פותח את הספר ישר.</p>'+
+    (list.length?list.map(function(a){return '<button class="btn sec2 full" style="margin-bottom:8px" onclick="agLink(\''+pid+'\',\''+a.id+'\')">'+esc(a.name)+(a.user_id?'':' (עוד לא נכנס)')+'</button>'}).join(''):'<p class="ex">אין ספר פנוי. צריך קודם להוסיף את הסוכן בספר הסוכנים.</p>')+
+    '<button class="btn ghost full" onclick="closeSheet()">ביטול</button>');
+}
+function agLink(pid,id){var p=person(pid);p.ag=id;save(true);closeSheet();agBookGo(id)}
 function monthOptions(sel,from,count){var s='',m=from;for(var i=0;i<count;i++){s+='<option value="'+m+'"'+(m===sel?' selected':'')+'>'+mName(m)+'</option>';m=addM(m,1)}return s}
 function peopleOptions(sel){return D.people.slice().sort(function(a,b){return a.name.localeCompare(b.name,'he')}).map(function(p){return '<option value="'+p.id+'"'+(p.id===sel?' selected':'')+'>'+esc(p.name)+'</option>'}).join('')}
 function pickOpt(b){b.parentNode.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)})}
