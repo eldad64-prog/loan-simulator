@@ -119,6 +119,11 @@ html,body{background:linear-gradient(180deg,#EEF3F0 0%,#E2EAE5 100%) fixed}
 .bt button,.btn,.bk,.seg,.tabs button,.dots button,.lang{transition:transform .08s,box-shadow .08s}
 .bt button{background:linear-gradient(180deg,#fff,#F2F5F3);border:1.5px solid #D5DED8;box-shadow:0 4px 0 #C9D3CD,0 6px 10px -6px rgba(0,0,0,.25)}
 .bt button:active{transform:translateY(3px);box-shadow:0 1px 0 #C9D3CD}
+/* each payment button has its own colour even before it is pressed: cash green, transfer blue, not paid red */
+.bt .c{background:linear-gradient(180deg,#F1FAF5,#D6EEE2);border-color:#9FD0B8;color:#0E5A43;box-shadow:0 4px 0 #8DBFA6,0 6px 10px -6px rgba(14,90,67,.35)}
+.bt .t{background:linear-gradient(180deg,#F1F6FC,#D7E5F4);border-color:#A9C3E0;color:#2F5E8C;box-shadow:0 4px 0 #95B2D3,0 6px 10px -6px rgba(47,94,140,.35)}
+.bt .x{background:linear-gradient(180deg,#FDF3F2,#F7DCD8);border-color:#E8B5AE;color:#B3261E;box-shadow:0 4px 0 #DDA19A,0 6px 10px -6px rgba(179,38,30,.3)}
+.bt .c.on,.bt .t.on{color:#fff}.bt .x.on{color:#B3261E;border-color:#B3261E}
 .bt .c.on{background:linear-gradient(180deg,#178163,#0E5A43);border-color:#0E5A43;box-shadow:0 4px 0 #083D2D,0 8px 14px -6px rgba(14,90,67,.6)}
 .bt .t.on{background:linear-gradient(180deg,#3E74A8,#2F5E8C);border-color:#2F5E8C;box-shadow:0 4px 0 #1F4161,0 8px 14px -6px rgba(47,94,140,.6)}
 .bt .x.on{background:linear-gradient(180deg,#FCEAE8,#F6D3CF);box-shadow:0 4px 0 #E0A49E}
@@ -687,8 +692,9 @@ function renderAdmin(){
   }else{
     h=(FROM_YD?'<button class="bk" onclick="history.back()">חזרה לידידים</button>':'')+'<div class="top"><div><div class="k">מנהל · צפייה בלבד</div><h1>הסוכנים</h1></div><button class="sync" style="border:0" onclick="adminLoad()">רענון</button></div>';
     if(!ADM.agents.length)h+='<div class="empty">עוד אין סוכנים. הוסף סוכן ושלח לו את הקישור.</div>';
-    ADM.agents.forEach(function(a){var bk=ADM.books[a.id],t=bk?monthNums(bk,TODAY.slice(0,7)):null,b=bk?bookNums(bk):null;
-      h+='<button class="row" onclick="ADM.sel=\''+a.id+'\';renderAdmin();scrollTo(0,0)"><div class="av">'+esc(letter(a.name))+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+(!a.user_id?'עוד לא נכנס לכלי':b?b.n+' לווים · קרן '+money(b.out)+' · התקבל החודש '+money(t.got):'נכנס, אין עדיין רישומים')+'</span></div>'+(b&&b.arrears>0.5?'<span class="chip late">פיגור '+money(b.arrears)+'</span>':!a.user_id?'<span class="chip off">ממתין</span>':'<span class="chip">תקין</span>')+'</button>'});
+    var TN=[['#EAF6F0','#0E5A43','#9FD0B8'],['#EAF1FA','#2F5E8C','#A9C3E0'],['#FBF1E1','#8A5A00','#E8C98A'],['#F6ECF6','#7A3E7A','#D7B4D7'],['#FCEDEA','#A8392B','#E8B5AE'],['#EDF5F7','#1E6672','#A6CCD3']];
+    ADM.agents.forEach(function(a,ai){var bk=ADM.books[a.id],t=bk?monthNums(bk,TODAY.slice(0,7)):null,b=bk?bookNums(bk):null,c=TN[ai%TN.length];
+      h+='<button class="row" style="background:linear-gradient(180deg,#fff,'+c[0]+');border-inline-start:5px solid '+c[2]+'" onclick="ADM.sel=\''+a.id+'\';renderAdmin();scrollTo(0,0)"><div class="av" style="background:radial-gradient(circle at 35% 28%,#fff,'+c[0]+' 35%,'+c[2]+');color:'+c[1]+'">'+esc(letter(a.name))+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+(!a.user_id?'עוד לא נכנס לכלי':b?b.n+' לווים · קרן '+money(b.out)+' · התקבל החודש '+money(t.got):'נכנס, אין עדיין רישומים')+'</span></div>'+(b&&b.arrears>0.5?'<span class="chip late">פיגור '+money(b.arrears)+'</span>':!a.user_id?'<span class="chip off">ממתין</span>':'<span class="chip">תקין</span>')+'</button>'});
     h+='<button class="btn" onclick="openAddAgent()">+ הוספת סוכן</button>';
     h+='<div class="k" style="margin-top:14px;line-height:1.6">הסוכנים רואים רק את הספר של עצמם. אין להם גישה לנתונים שלך או של סוכן אחר. כל שמירה של סוכן נשמרת גם בהיסטוריה.</div>';
     h+='<button class="btn ghost" onclick="signOut()">יציאה</button>';
