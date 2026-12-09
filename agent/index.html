@@ -335,7 +335,8 @@ function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if
   B=JSON.parse(JSON.stringify(ADM.books[id]||{rev:0,loans:[],pays:[]}));B.loans=B.loans||[];B.pays=B.pays||[];
   LANG=lsGet('ag1.lang')||'he';document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
   cloud.admin=false;route={v:'today'};closeSheet();render();window.scrollTo(0,0)}
-function exitView(){if(FROM_YD)return history.back();VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
+function ydBack(){try{if(window.parent!==window&&window.parent.agFrameClose)return window.parent.agFrameClose()}catch(e){}history.back()}
+function exitView(){if(FROM_YD)return ydBack();VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
 function vBar(){return '<div class="vbar"><div><span>👁 צפייה בלבד</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button></div></div>'}
 function save(){if(VIEW){B=JSON.parse(JSON.stringify(ADM.books[VIEW.id]||{rev:0,loans:[],pays:[]}));closeSheet();render();toast(LANG==='he'?'זה מצב צפייה: רק הסוכן מעדכן את הספר':'ดูอย่างเดียว');return}
   B.rev=(+B.rev||0)+1;lsSet(cacheKey(),JSON.stringify(B));render();queuePush()}
@@ -694,7 +695,7 @@ function renderAdmin(){
   var h;
   if(ADM.sel){
     var a=ADM.agents.filter(function(x){return x.id===ADM.sel})[0],bk=ADM.books[a.id]||{loans:[],pays:[]},t=monthNums(bk,TODAY.slice(0,7)),b=bookNums(bk);
-    h='<button class="bk" onclick="'+(FROM_YD?'history.back()':'ADM.sel=null;renderAdmin()')+'">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><h1>'+esc(a.name)+'</h1><div class="k" style="margin-bottom:10px">צפייה בלבד · עודכן '+(bk._at?new Date(bk._at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'אף פעם')+'</div>';
+    h='<button class="bk" onclick="'+(FROM_YD?'ydBack()':'ADM.sel=null;renderAdmin()')+'">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><h1>'+esc(a.name)+'</h1><div class="k" style="margin-bottom:10px">צפייה בלבד · עודכן '+(bk._at?new Date(bk._at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'אף פעם')+'</div>';
     h+='<button class="btn wa" style="margin-bottom:12px" onclick="sendInvite(\''+a.id+'\')">📨 שליחת הקישור ל'+esc(a.name)+' בוואטסאפ</button>';
     h+='<div class="hero"><span>התקבל החודש</span><b>'+money(t.got)+'</b><div class="bar"><i style="width:'+(t.expect?Math.min(100,Math.round(t.got/t.expect*100)):0)+'%"></i></div><small>מתוך '+money(t.expect)+' שהיה צריך להתקבל עד היום</small></div>';
     h+='<div class="pm"><div>מזומן<b>'+money(t.cash)+'</b></div><div>העברה<b>'+money(t.tr)+'</b></div><div>פיגורים<b style="color:var(--red)">'+money(b.arrears)+'</b></div></div>';
@@ -706,7 +707,7 @@ function renderAdmin(){
     var ps=(bk.pays||[]).filter(function(p){return p.m!=='x'}).slice().sort(function(x,y){return x.date<y.date?1:-1}).slice(0,15),nm={};bk.loans.forEach(function(l){nm[l.id]=l.name});
     h+='<h2>תשלומים אחרונים</h2><div class="tbw"><table class="tb"><tr><th>תאריך</th><th>לווה</th><th>סכום</th><th>אמצעי</th></tr>'+(ps.length?ps.map(function(p){return '<tr><td class="n">'+heD(p.date)+'</td><td class="nm">'+esc(nm[p.loan]||'')+'</td><td class="n">'+money(p.amount)+'</td><td>'+(p.m==='c'?'מזומן':'העברה')+'</td></tr>'}).join(''):'<tr><td colspan="4">אין</td></tr>')+'</table></div>';
   }else{
-    h=(FROM_YD?'<button class="bk" onclick="history.back()">חזרה לידידים</button>':'')+'<div class="top"><div><div class="k">מנהל · צפייה בלבד</div><h1>הסוכנים</h1></div><button class="sync" style="border:0" onclick="adminLoad()">רענון</button></div>';
+    h=(FROM_YD?'<button class="bk" onclick="ydBack()">חזרה לידידים</button>':'')+'<div class="top"><div><div class="k">מנהל · צפייה בלבד</div><h1>הסוכנים</h1></div><button class="sync" style="border:0" onclick="adminLoad()">רענון</button></div>';
     if(!ADM.agents.length)h+='<div class="empty">עוד אין סוכנים. הוסף סוכן ושלח לו את הקישור.</div>';
     var TN=[['#EAF6F0','#0E5A43','#9FD0B8'],['#EAF1FA','#2F5E8C','#A9C3E0'],['#FBF1E1','#8A5A00','#E8C98A'],['#F6ECF6','#7A3E7A','#D7B4D7'],['#FCEDEA','#A8392B','#E8B5AE'],['#EDF5F7','#1E6672','#A6CCD3']];
     ADM.agents.forEach(function(a,ai){var bk=ADM.books[a.id],t=bk?monthNums(bk,TODAY.slice(0,7)):null,b=bk?bookNums(bk):null,c=TN[ai%TN.length];
@@ -756,7 +757,7 @@ async function sendLink(){var m=($('gMail').value||'').trim();if(!/^\S+@\S+\.\S+
   $('gBtn').textContent='กำลังส่ง…';var r=await cloud.sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname}});
   if(r.error){$('fErr').textContent='ส่งไม่สำเร็จ: '+r.error.message;$('gBtn').textContent='ส่งลิงก์เข้าใช้';return}
   $('app').innerHTML='<div class="gate"><div class="logo">✉</div><h1>ส่งแล้ว</h1><p>เปิดอีเมล <b>'+esc(m)+'</b> บนโทรศัพท์เครื่องนี้ แล้วกดลิงก์<br>(ถ้าไม่เห็น ลองดูในสแปม)</p></div>'}
-async function signOut(){if(cloud.ro)return history.back(); /* borrowed Yedidim token: never log it out */
+async function signOut(){if(cloud.ro)return ydBack(); /* borrowed Yedidim token: never log it out */
   await cloud.sb.auth.signOut({scope:'local'});location.reload()}
 async function afterLogin(){
   var ad=await cloud.sb.rpc('ag_is_admin');
@@ -797,7 +798,7 @@ function start(){
   if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
   if(!window.supabase){$('app').innerHTML='<div class="gate"><h1>ไม่มีอินเทอร์เน็ต</h1><p>ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</p></div>';return}
-  var yd=FROM_YD&&!lsGet('ag1.auth')?ydToken():null;
+  var yd=FROM_YD?ydToken():null; /* from Yedidim: always use Yedidim's fresh login, never an old book login */
   if(yd){ /* borrow Yedidim's current token without touching its refresh token */
     cloud.sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{global:{headers:{Authorization:'Bearer '+yd.access_token}},auth:{storageKey:'ag1.ro',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
     cloud.user=yd.user;cloud.ro=true;afterLogin();return}
