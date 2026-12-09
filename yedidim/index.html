@@ -405,6 +405,7 @@ h1{text-shadow:0 1px 0 #fff,0 3px 6px rgba(14,60,45,.15)}
 .gt.pg-f .gt-b,.gt.pg-b .gt-b{animation:pgUp .42s cubic-bezier(.2,.8,.2,1) backwards}
 .gt .gt-b:nth-child(2){animation-delay:.07s}.gt .gt-b:nth-child(3){animation-delay:.14s}
 @keyframes pgUp{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+.agf{position:fixed;inset:0;z-index:45;background:#E9EFEB}.agf iframe{width:100%;height:100%;border:0;display:block}
 .btn.agwa{background:linear-gradient(180deg,#2BC468,#1FAF55);color:#fff;box-shadow:0 5px 0 #12803C,0 10px 16px -8px rgba(18,128,60,.6);transition:transform .08s,box-shadow .08s}
 .btn.agwa:active{transform:translateY(4px);box-shadow:0 1px 0 #12803C}
 /* agent buttons on תיקי סוכנים */
@@ -656,18 +657,19 @@ function renderHome(){
   if(T.late)h+='<div class="alert">⚠ '+T.late+(T.late===1?' אדם חייב':' אנשים חייבים')+' תשלום מחודשים קודמים</div>';
   /* one raised button per agent (replaces the repayment table and the per-person cards) */
   var today=new Date().getDate();
-  var ags=list.map(function(x){var p=x.p,t=x.t,days=[],late=t.arrears>0.5,allPaid=true,any=false;
+  var all=D.people.map(function(p){return {p:p,t:personStats(p.id)}}); /* new agents without loans show too */
+  var ags=all.map(function(x){var p=x.p,t=x.t,days=[],late=t.arrears>0.5,allPaid=true,any=false;
     D.loans.forEach(function(l){if(l.personId!==p.id||l.closed||l.free)return;var c=calcLoan(l);if(c.per.mode!=='pay'||!l.payDay)return;any=true;
       var paid=c.cur.recv+(c.cur.wv||0)>=c.cur.me-0.5;if(!paid){allPaid=false;days.push(+l.payDay);if(+l.payDay<today)late=true}});
     days.sort(function(a,b){return a-b});var nd=days.length?days[0]:null;
-    var st=late?'<span class="tag late">באיחור</span>':nd===today?'<span class="tag due">היום</span>':nd!=null?'<span class="tag n">בעוד '+(nd-today)+' ימים</span>':any&&allPaid?'<span class="tag ok">התקבל</span>':t.acc===t.n?'<span class="tag acc">צבירה</span>':'';
+    var st=!t.n?'<span class="tag n">בלי הלוואות</span>':late?'<span class="tag late">באיחור</span>':nd===today?'<span class="tag due">היום</span>':nd!=null?'<span class="tag n">בעוד '+(nd-today)+' ימים</span>':any&&allPaid?'<span class="tag ok">התקבל</span>':t.acc===t.n?'<span class="tag acc">צבירה</span>':'';
     return {p:p,t:t,nd:nd,late:late,st:st}});
   ags.sort(function(a,b){return (b.late-a.late)||((a.nd==null?99:a.nd)-(b.nd==null?99:b.nd))||(b.t.principal-a.t.principal)});
   h+='<div class="sec">הסוכנים</div><div class="agg">';
   ags.forEach(function(a){var p=a.p,t=a.t;
     h+='<button class="agb" style="'+pTint(p.id)+'" onclick="agTap(this,\''+p.id+'\')"><span class="agb-av">'+esc(letter(p.name))+'</span><span class="agb-t"><b>'+esc(p.name)+'</b><small>'+money(t.principal)+' · '+(t.acc===t.n?'נוסף לקרן '+money(t.fee):'לך '+money(t.me))+'</small></span><span class="agb-s">'+a.st+(a.nd!=null?'<i>'+a.nd+' לחודש</i>':'')+'</span></button>'});
   h+='</div>';
-  h+='<button class="btn pri full" style="margin-top:6px" onclick="openLoanSheet()">+ הלוואה חדשה</button>';
+  h+='<button class="btn pri full" style="margin-top:6px" onclick="openNewAgent()">+ סוכן חדש</button>';
   $('view').innerHTML=h;
 }
 
@@ -708,7 +710,8 @@ function renderPerson(pid){
   if(p.note)h+='<p class="ex" style="text-align:right;margin:-6px 0 12px">'+esc(p.note)+'</p>';
   h+='<button class="btn sec2 full" style="margin-bottom:10px" onclick="openPerson(\''+pid+'\')">✏️ עדכון פרטים של '+esc(p.name)+'</button>';
   h+='<button class="btn pri full" style="margin-bottom:10px" onclick="openAgBook(\''+pid+'\')">📒 ספר הסוכן של '+esc(p.name)+'</button>';
-  h+='<button class="btn full agwa" style="margin-bottom:12px" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור לספר ל'+esc(p.name)+' בוואטסאפ</button>';
+  h+='<button class="btn full agwa" style="margin-bottom:10px" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור לספר ל'+esc(p.name)+' בוואטסאפ</button>';
+  h+='<button class="btn sec2 full" style="margin-bottom:12px" onclick="openLoanSheet(null,\''+pid+'\')">+ הלוואה חדשה ל'+esc(p.name)+'</button>';
   if(ls.some(function(l){return !l.free}))h+='<button class="btn sec2 full" style="margin-bottom:12px" onclick="showAgent(\''+pid+'\')">הצג ל'+esc(p.name)+' את התיק שלו (מסך בתאית)</button>';
   if(t.n===1){}
   else if(t.n&&t.acc===t.n)h+='<div class="trio white" style="margin-bottom:10px;grid-template-columns:1fr 1fr"><div><span>קרן בחוץ</span><b>'+money(t.principal)+'</b></div><div><span>נוסף לקרן בחודש</span><b style="color:var(--blue)">'+money(t.fee)+'</b></div></div>';
@@ -890,7 +893,22 @@ function planHtml(l){
 function openSheet(html){$('sheet').innerHTML='<div class="grab"></div>'+html;$('sheet').hidden=false;$('veil').hidden=false;var f=$('sheet').querySelector('input,select,textarea');if(f&&window.innerWidth>700)f.focus()}
 function closeSheet(){$('sheet').hidden=true;$('veil').hidden=true}
 /* Agent's own debt book (agent tool, ag_* tables). First time: link this person to one of the books. */
-function agBookGo(id){location.href='../agent/?a='+encodeURIComponent(id)+'&from=yd'}
+/* the book opens inside Yedidim (full-screen frame), with a fresh Yedidim token, so the installed app never leaves or asks to log in */
+async function agBookGo(id){
+  try{if(cloud.sb)await cloud.sb.auth.getSession()}catch(e){}
+  var f=$('agf');if(!f){f=document.createElement('div');f.id='agf';f.className='agf';document.body.appendChild(f)}
+  f.innerHTML='<iframe title="ספר הסוכן" src="../agent/?a='+encodeURIComponent(id)+'&from=yd&embed=1&t='+Date.now()+'"></iframe>';f.hidden=false;document.body.style.overflow='hidden';
+}
+function agFrameClose(){var f=$('agf');if(f){f.hidden=true;f.innerHTML=''}document.body.style.overflow=''}
+/* new agent: name (+ phone) → a person card in תיקי סוכנים; loans are added from inside the card */
+function openNewAgent(){openSheet('<h2>סוכן חדש</h2><div class="err" id="fErr"></div><div class="fl"><label for="fNA">שם הסוכן</label><input id="fNA" autocomplete="off"></div><div class="fl"><label for="fNP">טלפון / וואטסאפ (לא חובה)</label><input id="fNP" inputmode="tel" dir="ltr"></div><button class="btn pri full" onclick="saveNewAgent()">צור סוכן</button>')}
+function saveNewAgent(){var n=($('fNA').value||'').trim();if(!n){$('fErr').textContent='חסר שם.';return}
+  var p={id:uid(),name:n},ph=($('fNP').value||'').trim();if(ph)p.phone=ph;D.people.push(p);closeSheet();save(true);toast('הסוכן נוצר');go('p',p.id)}
+async function agNewBook(pid){var p=person(pid);if(!cloud.sb||!cloud.user){toast('צריך חיבור לענן');return}
+  var code=Array.from(crypto.getRandomValues(new Uint8Array(6))).map(function(b){return 'abcdefghjkmnpqrstuvwxyz23456789'[b%31]}).join('');
+  var r=await cloud.sb.from('ag_agents').insert({name:p.name,code:code}).select('id').single();
+  if(r.error){toast('לא נוצר: '+r.error.message);return}
+  agLink(pid,r.data.id)}
 async function openAgBook(pid){
   var p=person(pid);if(!p)return;
   if(p.ag)return agBookGo(p.ag);
@@ -901,7 +919,8 @@ async function openAgBook(pid){
   var taken={};D.people.forEach(function(x){if(x.ag&&x.id!==pid)taken[x.ag]=x.name});
   var list=(r.data||[]).filter(function(a){return !taken[a.id]});
   openSheet('<h2>איזה ספר שייך ל'+esc(p.name)+'?</h2><p class="ex" style="text-align:right">בוחרים פעם אחת, ומאז הכפתור פותח את הספר ישר.</p>'+
-    (list.length?list.map(function(a){return '<button class="btn sec2 full" style="margin-bottom:8px" onclick="agLink(\''+pid+'\',\''+a.id+'\')">'+esc(a.name)+(a.user_id?'':' (עוד לא נכנס)')+'</button>'}).join(''):'<p class="ex">אין ספר פנוי. צריך קודם להוסיף את הסוכן בספר הסוכנים.</p>')+
+    list.map(function(a){return '<button class="btn sec2 full" style="margin-bottom:8px" onclick="agLink(\''+pid+'\',\''+a.id+'\')">'+esc(a.name)+'</button>'}).join('')+
+    '<button class="btn pri full" style="margin-bottom:8px" onclick="agNewBook(\''+pid+'\')">+ ספר חדש ל'+esc(p.name)+'</button>'+
     '<button class="btn ghost full" onclick="closeSheet()">ביטול</button>');
 }
 function agLink(pid,id){var p=person(pid);p.ag=id;save(true);closeSheet();if(agLink.inv){agLink.inv=false;return agInvite(pid)}agBookGo(id)}
