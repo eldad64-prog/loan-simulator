@@ -641,6 +641,7 @@ function render(){
   if(route.v==='money')return renderMoney();
   renderHome();
 }function syncBadge(){
+  if(DRY)return '<span class="sync local">מצב בדיקה</span>';
   if(cloud.state==='ok')return '<span class="sync ok">נשמר בענן</span>';
   if(cloud.state==='err')return '<span class="sync err">שגיאת ענן</span>';
   if(cloud.state==='busy')return '<span class="sync local">שומר…</span>';
@@ -1879,7 +1880,7 @@ function renderBook(pid){
   if(!th&&BK.tab!=='eldad'){var names={};names[p.name]=1;D.people.forEach(function(x){names[x.name]=1});if(bk&&bk.B)bk.B.loans.forEach(function(l){names[String(l.name).trim()]=1});AGE.tr($('kbody'),names)}
 }
 /* agent buttons on the home page: a short line from the agent's own book, when it is loaded */
-function agLine(p){var bk=p.ag&&AGB[p.ag];if(!bk||!bk.B)return '';var n=AGE.nums(bk.B);return n.b.n+' לווים'+(n.b.arrears>0.5?' · פיגור '+money(n.b.arrears):'')}
+function agLine(p){var bk=p.ag&&AGB[p.ag];if(!bk||!bk.B)return '';var n=AGE.nums(bk.B);return n.b.active+' לווים'+(n.b.arrears>0.5?' · פיגור '+money(n.b.arrears):'')}
 
 /* ================= start ================= */
 load();readHash();render();checkLock();
