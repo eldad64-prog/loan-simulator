@@ -123,6 +123,12 @@ html,body{background:linear-gradient(180deg,#EEF3F0 0%,#E2EAE5 100%) fixed}
 .bt .c{background:linear-gradient(180deg,#F1FAF5,#D6EEE2);border-color:#9FD0B8;color:#0E5A43;box-shadow:0 4px 0 #8DBFA6,0 6px 10px -6px rgba(14,90,67,.35)}
 .bt .t{background:linear-gradient(180deg,#F1F6FC,#D7E5F4);border-color:#A9C3E0;color:#2F5E8C;box-shadow:0 4px 0 #95B2D3,0 6px 10px -6px rgba(47,94,140,.35)}
 .bt .x{background:linear-gradient(180deg,#FDF3F2,#F7DCD8);border-color:#E8B5AE;color:#B3261E;box-shadow:0 4px 0 #DDA19A,0 6px 10px -6px rgba(179,38,30,.3)}
+.vbar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:radial-gradient(130% 120% at 85% 0%,#F7C948,#E9A21F);color:#3D2A00;border-radius:16px;padding:10px 12px;margin-bottom:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 0 #B9851F,0 10px 16px -8px rgba(0,0,0,.35);direction:rtl;font-family:Assistant,Tahoma,Arial,sans-serif}
+.vbar span{display:block;font-size:12px;font-weight:700;opacity:.8}.vbar b{display:block;font-size:16px}
+.vb-b{display:flex;flex-direction:column;gap:6px}
+.vbar button{border:0;border-radius:99px;padding:6px 12px;font-weight:700;font-size:13px;white-space:nowrap}
+.vb-x{background:#0E5A43;color:#fff;box-shadow:0 3px 0 #083D2D}.vb-w{background:#1FAF55;color:#fff;box-shadow:0 3px 0 #12803C}
+.vbar button:active{transform:translateY(2px);box-shadow:none}
 .bt .c.on,.bt .t.on{color:#fff}.bt .x.on{color:#B3261E;border-color:#B3261E}
 .bt .c.on{background:linear-gradient(180deg,#178163,#0E5A43);border-color:#0E5A43;box-shadow:0 4px 0 #083D2D,0 8px 14px -6px rgba(14,90,67,.6)}
 .bt .t.on{background:linear-gradient(180deg,#3E74A8,#2F5E8C);border-color:#2F5E8C;box-shadow:0 4px 0 #1F4161,0 8px 14px -6px rgba(47,94,140,.6)}
@@ -323,7 +329,16 @@ var cloud={sb:null,user:null,agent:null,state:'ok',timer:null,base:null,admin:fa
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function cacheKey(){return 'ag1.book.'+(cloud.agent?cloud.agent.id:'x')}
-function save(){B.rev=(+B.rev||0)+1;lsSet(cacheKey(),JSON.stringify(B));render();queuePush()}
+/* manager "view as agent": the agent's own screens, read only. Any edit is undone with a note. */
+var VIEW=null;
+function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if(!a)return;VIEW=a;
+  B=JSON.parse(JSON.stringify(ADM.books[id]||{rev:0,loans:[],pays:[]}));B.loans=B.loans||[];B.pays=B.pays||[];
+  LANG=lsGet('ag1.lang')||'he';document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
+  cloud.admin=false;route={v:'today'};closeSheet();render();window.scrollTo(0,0)}
+function exitView(){if(FROM_YD)return history.back();VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
+function vBar(){return '<div class="vbar"><div><span>👁 צפייה בלבד</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button></div></div>'}
+function save(){if(VIEW){B=JSON.parse(JSON.stringify(ADM.books[VIEW.id]||{rev:0,loans:[],pays:[]}));closeSheet();render();toast(LANG==='he'?'זה מצב צפייה: רק הסוכן מעדכן את הספר':'ดูอย่างเดียว');return}
+  B.rev=(+B.rev||0)+1;lsSet(cacheKey(),JSON.stringify(B));render();queuePush()}
 function loan(id){return B.loans.filter(function(l){return l.id===id})[0]}
 
 /* ================= UI helpers ================= */
@@ -368,9 +383,9 @@ function waNum(p){var d=String(p||'').replace(/\D/g,'');if(!d)return '';if(d.cha
 function render(){
   if(cloud.admin)return renderAdmin();
   var nav=$('nav');nav.hidden=false;
-  var tabs=[['today','✓','วันนี้'],['list','☰','ลูกหนี้'],['sum','▦','สรุป'],['new','＋','เงินกู้ใหม่']];
+  var tabs=[['today','✓','วันนี้'],['list','☰','ลูกหนี้'],['sum','▦','สรุป'],['new','＋','เงินกู้ใหม่']];if(VIEW)tabs.pop();
   nav.innerHTML=tabs.map(function(t){return '<button class="'+(route.v===t[0]||(route.v==='card'&&t[0]==='list')?'on':'')+'" onclick="'+(t[0]==='new'?'openLoan()':'go(\''+t[0]+'\')')+'"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join('');
-  var h=route.v==='list'?vList():route.v==='card'?vCard(route.id):route.v==='sum'?vSum():vToday();
+  var h=(VIEW?vBar():'')+(route.v==='list'?vList():route.v==='card'?vCard(route.id):route.v==='sum'?vSum():vToday());
   var oldW={};document.querySelectorAll('.bar i').forEach(function(e,i){oldW[i]=e.style.width});
   $('app').innerHTML=h;
   // progress bars grow from where they were (or from zero on a new screen)
@@ -436,6 +451,7 @@ function confetti(){var cols=['#F2B134','#0E5A43','#2F5E8C','#1FAF55','#FFD24D',
     d.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:'translate('+dx+'px,'+dy+'px) rotate('+rot+'deg)',opacity:0}],{duration:1100+Math.random()*500,easing:'cubic-bezier(.2,.6,.4,1)'}).onfinish=(function(n){return function(){n.remove()}})(d)}}
 // tap cash / transfer / not paid for one due date; tapping the same choice again removes it
 function mark(lid,forDate,amount,m){
+  if(VIEW){toast(LANG==='he'?'זה מצב צפייה: רק הסוכן מסמן תשלומים':'ดูอย่างเดียว');return}
   var ev=window.event,tg=ev&&ev.target&&ev.target.getBoundingClientRect?ev.target.getBoundingClientRect():null,hb=document.querySelector('.hero b');
   var wasSame=B.pays.some(function(p){return p.loan===lid&&p.for===forDate&&p.auto&&p.m===m});
   var left=document.querySelectorAll('#app .it:not(.done) .bt').length;
@@ -694,7 +710,7 @@ function renderAdmin(){
     if(!ADM.agents.length)h+='<div class="empty">עוד אין סוכנים. הוסף סוכן ושלח לו את הקישור.</div>';
     var TN=[['#EAF6F0','#0E5A43','#9FD0B8'],['#EAF1FA','#2F5E8C','#A9C3E0'],['#FBF1E1','#8A5A00','#E8C98A'],['#F6ECF6','#7A3E7A','#D7B4D7'],['#FCEDEA','#A8392B','#E8B5AE'],['#EDF5F7','#1E6672','#A6CCD3']];
     ADM.agents.forEach(function(a,ai){var bk=ADM.books[a.id],t=bk?monthNums(bk,TODAY.slice(0,7)):null,b=bk?bookNums(bk):null,c=TN[ai%TN.length];
-      h+='<button class="row" style="background:linear-gradient(180deg,#fff,'+c[0]+');border-inline-start:5px solid '+c[2]+'" onclick="ADM.sel=\''+a.id+'\';renderAdmin();scrollTo(0,0)"><div class="av" style="background:radial-gradient(circle at 35% 28%,#fff,'+c[0]+' 35%,'+c[2]+');color:'+c[1]+'">'+esc(letter(a.name))+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+(!a.user_id?'עוד לא נכנס לכלי':b?b.n+' לווים · קרן '+money(b.out)+' · התקבל החודש '+money(t.got):'נכנס, אין עדיין רישומים')+'</span></div>'+(b&&b.arrears>0.5?'<span class="chip late">פיגור '+money(b.arrears)+'</span>':!a.user_id?'<span class="chip off">ממתין</span>':'<span class="chip">תקין</span>')+'</button>'});
+      h+='<button class="row" style="background:linear-gradient(180deg,#fff,'+c[0]+');border-inline-start:5px solid '+c[2]+'" onclick="viewAs(\''+a.id+'\')"><div class="av" style="background:radial-gradient(circle at 35% 28%,#fff,'+c[0]+' 35%,'+c[2]+');color:'+c[1]+'">'+esc(letter(a.name))+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+(!a.user_id?'עוד לא נכנס לכלי':b?b.n+' לווים · קרן '+money(b.out)+' · התקבל החודש '+money(t.got):'נכנס, אין עדיין רישומים')+'</span></div>'+(b&&b.arrears>0.5?'<span class="chip late">פיגור '+money(b.arrears)+'</span>':!a.user_id?'<span class="chip off">ממתין</span>':'<span class="chip">תקין</span>')+'</button>'});
     h+='<button class="btn" onclick="openAddAgent()">+ הוספת סוכן</button>';
     h+='<div class="k" style="margin-top:14px;line-height:1.6">הסוכנים רואים רק את הספר של עצמם. אין להם גישה לנתונים שלך או של סוכן אחר. כל שמירה של סוכן נשמרת גם בהיסטוריה.</div>';
     h+='<button class="btn ghost" onclick="signOut()">יציאה</button>';
@@ -724,7 +740,8 @@ async function adminLoad(){
   if(a.error){$('app').innerHTML='<div class="empty">'+esc(a.error.message)+'</div>';return}
   ADM.agents=a.data||[];var s=await cloud.sb.from('ag_state').select('agent_id,data,updated_at');ADM.books={};
   (s.data||[]).forEach(function(r){var d=r.data||{};d.loans=d.loans||[];d.pays=d.pays||[];d._at=r.updated_at;ADM.books[r.agent_id]=d});
-  if(WANT_SEL&&ADM.agents.some(function(x){return x.id===WANT_SEL})){ADM.sel=WANT_SEL;WANT_SEL=null}
+  if(WANT_SEL&&ADM.agents.some(function(x){return x.id===WANT_SEL})){var w=WANT_SEL;WANT_SEL=null;return viewAs(w)}
+  if(VIEW)return;
   renderAdmin();
 }
 
