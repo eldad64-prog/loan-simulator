@@ -710,6 +710,7 @@ function renderPerson(pid){
   if(p.note)h+='<p class="ex" style="text-align:right;margin:-6px 0 12px">'+esc(p.note)+'</p>';
   h+='<button class="btn sec2 full" style="margin-bottom:10px" onclick="openPerson(\''+pid+'\')">✏️ עדכון פרטים של '+esc(p.name)+'</button>';
   h+='<button class="btn pri full" style="margin-bottom:10px" onclick="openAgBook(\''+pid+'\')">📒 ספר הסוכן של '+esc(p.name)+'</button>';
+  if(p.ag)h+='<button class="more-link" style="margin:-4px 0 8px" onclick="openAgBook(\''+pid+'\',true)">החלפת הספר המשויך ל'+esc(p.name)+' ‹</button>';
   h+='<button class="btn full agwa" style="margin-bottom:10px" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור לספר ל'+esc(p.name)+' בוואטסאפ</button>';
   h+='<button class="btn sec2 full" style="margin-bottom:12px" onclick="openLoanSheet(null,\''+pid+'\')">+ הלוואה חדשה ל'+esc(p.name)+'</button>';
   if(ls.some(function(l){return !l.free}))h+='<button class="btn sec2 full" style="margin-bottom:12px" onclick="showAgent(\''+pid+'\')">הצג ל'+esc(p.name)+' את התיק שלו (מסך בתאית)</button>';
@@ -909,18 +910,20 @@ async function agNewBook(pid){var p=person(pid);if(!cloud.sb||!cloud.user){toast
   var r=await cloud.sb.from('ag_agents').insert({name:p.name,code:code}).select('id').single();
   if(r.error){toast('לא נוצר: '+r.error.message);return}
   agLink(pid,r.data.id)}
-async function openAgBook(pid){
+async function openAgBook(pid,force){
   var p=person(pid);if(!p)return;
-  if(p.ag)return agBookGo(p.ag);
+  if(p.ag&&!force)return agBookGo(p.ag);
   if(!cloud.sb||!cloud.user){toast('צריך חיבור לענן כדי לפתוח את הספר');return}
   openSheet('<h2>ספר הסוכן של '+esc(p.name)+'</h2><p class="ex">טוען את הספרים…</p>');
-  var r=await cloud.sb.from('ag_agents').select('id,name,user_id').order('created_at');
+  var r=await cloud.sb.from('ag_agents').select('id,name,user_id,ag_state(data)').order('created_at');
+  if(r.error)r=await cloud.sb.from('ag_agents').select('id,name,user_id').order('created_at');
   if(r.error){openSheet('<h2>לא נטען</h2><p class="ex">'+esc(r.error.message)+'</p><button class="btn ghost full" onclick="closeSheet()">סגור</button>');return}
   var taken={};D.people.forEach(function(x){if(x.ag&&x.id!==pid)taken[x.ag]=x.name});
   var list=(r.data||[]).filter(function(a){return !taken[a.id]});
   openSheet('<h2>איזה ספר שייך ל'+esc(p.name)+'?</h2><p class="ex" style="text-align:right">בוחרים פעם אחת, ומאז הכפתור פותח את הספר ישר.</p>'+
-    list.map(function(a){return '<button class="btn sec2 full" style="margin-bottom:8px" onclick="agLink(\''+pid+'\',\''+a.id+'\')">'+esc(a.name)+'</button>'}).join('')+
-    '<button class="btn pri full" style="margin-bottom:8px" onclick="agNewBook(\''+pid+'\')">+ ספר חדש ל'+esc(p.name)+'</button>'+
+    list.map(function(a){var st=a.ag_state,d=st&&(st.data||(st[0]&&st[0].data)),n=d&&d.loans?d.loans.length:null;
+      return '<button class="btn sec2 full" style="margin-bottom:8px" onclick="agLink(\''+pid+'\',\''+a.id+'\')">📒 '+esc(a.name)+(n!=null?' · '+n+' לווים':'')+(a.id===p.ag?' (משויך עכשיו)':'')+'</button>'}).join('')+
+    '<p class="ex" style="text-align:right;margin:10px 0 6px">אין לו ספר עדיין? רק אז:</p><button class="btn ghost full" style="margin-bottom:8px;border:1.5px dashed var(--line)" onclick="agNewBook(\''+pid+'\')">+ ספר חדש וריק ל'+esc(p.name)+'</button>'+
     '<button class="btn ghost full" onclick="closeSheet()">ביטול</button>');
 }
 function agLink(pid,id){var p=person(pid);p.ag=id;save(true);closeSheet();if(agLink.inv){agLink.inv=false;return agInvite(pid)}agBookGo(id)}
