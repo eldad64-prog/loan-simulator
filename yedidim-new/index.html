@@ -1900,9 +1900,9 @@ function demoApply(){
   var B={rev:1,loans:[],pays:[]},n=0,u=function(){return 'm'+(n++)};
   /* Bom works only with monthly loans: the borrower pays interest every month and the principal stays fixed until it is returned.
      [name, principal, monthly rate %, days since the loan, pattern per past due date: c cash, t transfer, x not paid, - nothing marked, L paid late (cash, 3 days after)] */
-  [['นก',30000,10,95,'ccc'],['แอน',20000,15,64,'tt'],['บี',50000,10,130,'ccxc'],['ตาล',15000,20,40,'c'],['ฝน',40000,10,185,'tttttt'],
-   ['เก่ง',10000,20,70,'x-'],['หน่อย',25000,15,150,'cLcLc'],['ต้น',35000,10,33,'t'],['ปุ๊ก',30000,15,100,'ccL'],['ส้ม',20000,20,58,'cx'],
-   ['แจ็ค',25000,15,20,''],['มด',40000,10,125,'tttt']].forEach(function(r){
+  [['נוק',30000,10,95,'ccc'],['אן',20000,15,64,'tt'],['בי',50000,10,130,'ccxc'],['טאן',15000,20,40,'c'],['פון',40000,10,185,'tttttt'],
+   ['קנג',10000,20,70,'x-'],['נוי',25000,15,150,'cLcLc'],['טון',35000,10,33,'t'],['פוק',30000,15,100,'ccL'],['סום',20000,20,58,'cx'],
+   ['ג׳ק',25000,15,20,''],['מוט',40000,10,125,'tttt']].forEach(function(r){
     var st=ago(r[3]);if(+st.slice(8)>28)st=st.slice(0,8)+'28';var l={id:u(),name:r[0],phone:'',type:'m',principal:r[1],rate:r[2],start:st,method:/t/.test(r[4])?'t':'c',cycle:1,created:st};B.loans.push(l);
     var fee=r[1]*r[2]/100,s=new Date(st+'T12:00:00');
     r[4].split('').forEach(function(m,i){var d=new Date(s);d.setMonth(d.getMonth()+i+1);var dd=iso(d);if(dd>iso(T0)||m==='-')return;
@@ -1913,7 +1913,7 @@ function demoApply(){
   B.loans.forEach(function(l,i){l.idno=ids[i%ids.length]});
   B.loans[11].idno=B.loans[0].idno;B.loans[11].name=B.loans[0].name; /* the same person took two loans */
   B.pays.forEach(function(q,i){if(q.for&&i%5===2){var dd=new Date(q.for+'T12:00:00');dd.setDate(dd.getDate()+2);var s2=iso(dd);if(s2<=iso(T0))q.date=s2}});
-  AGB[id]={B:B,agent:{id:id,name:'บูม',code:'demo',user_id:'demo'},at:new Date().toISOString(),demo:true};
+  AGB[id]={B:B,agent:{id:id,name:'בום',code:'demo',user_id:'demo'},at:new Date().toISOString(),demo:true};
 }
 async function kbLoad(id){
   if(/^demo-/.test(id))return;
