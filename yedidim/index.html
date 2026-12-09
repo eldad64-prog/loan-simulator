@@ -912,8 +912,12 @@ async function agNewBook(pid){var p=person(pid);if(!cloud.sb||!cloud.user){toast
   agLink(pid,r.data.id)}
 async function openAgBook(pid,force){
   var p=person(pid);if(!p)return;
-  if(p.ag&&!force)return agBookGo(p.ag);
-  if(!cloud.sb||!cloud.user){toast('צריך חיבור לענן כדי לפתוח את הספר');return}
+  if(!cloud.sb||!cloud.user){if(p.ag&&!force)return agBookGo(p.ag);toast('צריך חיבור לענן כדי לפתוח את הספר');return}
+  if(p.ag&&!force){ /* linked book still there? if it was deleted, ask again */
+    var chk=await cloud.sb.from('ag_agents').select('id').eq('id',p.ag).maybeSingle();
+    if(chk.error||chk.data)return agBookGo(p.ag);
+    delete p.ag;save(true);
+  }
   openSheet('<h2>ספר הסוכן של '+esc(p.name)+'</h2><p class="ex">טוען את הספרים…</p>');
   var r=await cloud.sb.from('ag_agents').select('id,name,user_id,ag_state(data)').order('created_at');
   if(r.error)r=await cloud.sb.from('ag_agents').select('id,name,user_id').order('created_at');
