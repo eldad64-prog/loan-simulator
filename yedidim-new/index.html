@@ -1659,7 +1659,7 @@ var THHE=(function(){
       out.push({t:ch,c:false});i++}
     if(pendE&&!closed)push('ה');
     var s=out.map(function(o){return o.t}).join('').replace(/יי+/g,'י').replace(/וו+/g,'ו');
-    return s.replace(/נ$/,'ן').replace(/מ$/,'ם').replace(/צ$/,'ץ')}
+    if(s.length<2)return s;return s.replace(/נ$/,'ן').replace(/מ$/,'ם').replace(/צ$/,'ץ')}
   function thHe(s){s=String(s==null?'':s);return /[ก-๛]/.test(s)?s.replace(/[ก-๛]+/g,word):s}
   /* translate a text, keeping the given Thai names out of the dictionary and writing them in Hebrew letters */
   function protect(v,names,tx){var ph=[];
