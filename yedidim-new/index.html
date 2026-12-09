@@ -1189,7 +1189,7 @@ var cloud={sb:null,user:null,state:'local',last:null,msg:'',timer:null};
 function cloudInit(){
   if(!window.supabase)return;
   cloud.sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{auth:{storageKey:'yd2.auth',persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
-  cloud.sb.auth.onAuthStateChange(function(ev,session){cloud.user=session?session.user:null;if(cloud.user){cloudPull()}else{cloud.state='local';render()}});
+  cloud.sb.auth.onAuthStateChange(function(ev,session){cloud.user=session?session.user:null;if(cloud.user){cloudPull()}else{cloud.state='local';if(DEMO&&!(D.people||[]).length)demoSeed();render()}});
   // app resumed from the background: fetch what changed on another device
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&cloud.user&&cloud.state!=='busy'&&$('sheet').hidden)cloudPull()});
 }
@@ -1885,6 +1885,13 @@ var AGE=(function(){
 
 /* load (or refresh) one agent's book from the cloud; Eldad's account reads every book (ag_is_admin) */
 /* ?demo=bom: a made-up book for the agent "בום" with sample borrowers, shown only in this test link (nothing is saved) */
+/* demo link opened without a Yedidim login: only made-up data (never the real agents) */
+function demoSeed(){
+  var m0=addM(NOW,-2);
+  D={v:1,rev:0,updated:null,people:[{id:'demo-p',name:'בום'}],loans:[{id:'demo-l',personId:'demo-p',principal:100000,start:m0,term:12,payDay:5,clientRef:'',note:'הדגמה',
+    periods:[{from:m0,mode:'pay',rate:20,share:30}],payments:[{id:'dp1',date:addM(NOW,-1)+'-05',month:m0,kind:'fee',amount:14000},{id:'dp2',date:NOW+'-05',month:addM(NOW,-1),kind:'fee',amount:14000}]}],temps:[]};
+  demoApply();
+}
 function demoApply(){
   if(DEMO!=='bom')return;var p=D.people.find(function(x){return x.name.trim()==='בום'});if(!p)return;
   var id='demo-bom';p.ag=id;
