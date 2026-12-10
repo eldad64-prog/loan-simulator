@@ -252,8 +252,8 @@ function letter(s){s=String(s||'?').trim().replace(/^[เแโใไ]/,'');retu
 /* ================= engine (pure: works on any agent's book) ================= */
 function paysOf(B,l){return (B.pays||[]).filter(function(p){return p.loan===l.id})}
 function paidSum(ps){var s=0;ps.forEach(function(p){if(p.m!=='x')s+=+p.amount||0});return s}
-function dDays(l){var a=[];for(var i=1;i<=24;i++)a.push(addD(l.start,i));return a}
-function dInst(l){return (+l.principal||0)*(1+(+l.rate||0)/100)/24}
+function ND(l){return +l.days>0?+l.days:24}function dDays(l){var a=[];for(var i=1;i<=ND(l);i++)a.push(addD(l.start,i));return a}
+function dInst(l){return (+l.principal||0)*(1+(+l.rate||0)/100)/ND(l)}
 function mFee(l){return (+l.principal||0)*(+l.rate||0)/100}
 // monthly dues up to `until`
 function mDues(l,until){
@@ -276,8 +276,8 @@ function mDues(l,until){
 function stat(B,l){
   var ps=paysOf(B,l),paid=paidSum(ps),r={l:l,paid:paid,ps:ps};
   if(l.type==='d'){
-    var days=dDays(l),inst=dInst(l),total=inst*24,past=0,miss=0;
-    r.inst=inst;r.total=total;r.days=days;r.last=days[23];
+    var days=dDays(l),inst=dInst(l),total=inst*ND(l),past=0,miss=0;
+    r.inst=inst;r.total=total;r.days=days;r.last=days[days.length-1];
     r.dayStat=days.map(function(d){var m=null,a=0;ps.forEach(function(p){if(p.for===d){if(p.m==='x'){if(!m)m='x'}else{m=p.m;a+=+p.amount||0}}});
       var st=m&&m!=='x'?(a+0.5<inst?'part':m):m==='x'?'x':d<TODAY?'miss':d===TODAY?'now':'fut';return {d:d,st:st,a:a}});
     days.forEach(function(d,i){if(d<TODAY){past+=inst;var s=r.dayStat[i].st;if(s!=='c'&&s!=='t')miss++}});
@@ -354,7 +354,7 @@ var HE={'สมุดลูกหนี้':'ספר הלווים','กำลั�
 var HEK=Object.keys(HE).sort(function(a,b){return b.length-a.length});
 function n1(n,one,many){return +n===1?one:n+' '+many}
 var HEPRE=[[/ขาด (\d+) วัน/g,function(m,n){return +n===1?'חסר יום אחד':'חסרים '+n+' ימים'}],[/ค้าง (\d+) งวด/g,function(m,n){return +n===1?'חסר תשלום אחד':'חסרים '+n+' תשלומים'}],
-  [/ครบ 24 วันแล้ว/g,'נגמרו 24 הימים'],[/ครบ 24 วัน/g,'נגמרו 24 ימים'],[/24 วันของรอบนี้/g,'24 הימים של הסבב'],
+  [/ครบทุกวันแล้ว/g,'כל הימים הסתיימו'],[/ครบ (\d+) วันแล้ว/g,'נגמרו $1 הימים'],[/ครบ (\d+) วัน/g,'נגמרו $1 ימים'],[/(\d+) วันของรอบนี้/g,'$1 הימים של הסבב'],
   [/จ่ายทุกวันที่ (\d+)/g,'תשלום בכל $1 לחודש'],[/จากนั้นทุกวันที่ (\d+)/g,'ומשם בכל $1 לחודש'],[/เปลี่ยนเป็นทุกวันที่ (\d+)/g,'שונה ל-$1 בכל חודש'],[/ทุกวันที่ (\d+)/g,'בכל $1 לחודש'],
   [/(\d+) วัน(?![ก-๛])/g,function(m,n){return n1(n,'יום אחד','ימים')}],[/(\d+) งวด/g,function(m,n){return n1(n,'תשלום אחד','תשלומים')}],[/(\d+) คน/g,function(m,n){return n1(n,'לווה אחד','לווים')}]];
 var THRUN=/[ก-ฺเ-๛](?:[ก-ฺเ-๛ \.\(\)%–:,\/]*[ก-ฺเ-๛\.\)])?/g;
@@ -464,7 +464,7 @@ function vToday(){
   var pc=expect?Math.min(100,Math.round(got/expect*100)):0;
   h+='<div class="hero"><span>รับแล้ววันนี้</span><b>'+money(got)+'</b><div class="bar"><i style="width:'+pc+'%"></i></div><small>จากที่ต้องได้วันนี้ '+money(expect)+' · ติ๊กแล้ว '+marked+' จาก '+cnt+' คน</small></div>';
   h+='<div class="pm"><div>เงินสด<b>'+money(cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(tr)+'</b></div></div>';
-  if(ended.length){h+='<div class="sec">ครบ 24 วันแล้ว</div>';ended.forEach(function(s){var l=s.l;
+  if(ended.length){h+='<div class="sec">ครบทุกวันแล้ว</div>';ended.forEach(function(s){var l=s.l;
     h+='<div class="it"><div class="h"><b><button onclick="go(\'card\',\''+l.id+'\')">'+esc(l.name)+'</button></b><span class="tag">รอบที่ '+(l.cycle||1)+'</span></div><div class="sub'+(s.remaining>0.5?' late':'')+'">'+(s.remaining>0.5?'ยังค้าง '+money(s.remaining):'จ่ายครบแล้ว')+'</div>'+
       '<div class="two"><button class="btn" style="margin:0" onclick="openCycle(\''+l.id+'\')">เริ่มรอบใหม่</button><button class="btn sec2" style="margin:0" onclick="go(\'card\',\''+l.id+'\')">ดูรายละเอียด</button></div></div>'})}
   if(due.length){h+='<div class="sec">ต้องเก็บวันนี้ ('+due.length+')</div>';due.forEach(function(s){h+=itemToday(s)})}
@@ -477,10 +477,10 @@ function vToday(){
   return h;
 }
 function itemToday(s,isDone){var l=s.l,sub;
-  if(l.type==='d')sub='วันที่ '+s.idx+' จาก 24 · เหลืออีก '+(24-s.idx)+' วัน';
+  if(l.type==='d')sub='วันที่ '+s.idx+' จาก '+ND(l)+' · เหลืออีก '+(ND(l)-s.idx)+' วัน';
   else sub=s.todayDue&&s.todayDue.shift?'ค่าธรรมเนียม '+s.todayDue.days+' วัน (เปลี่ยนวันจ่าย)':'ค่าธรรมเนียมเดือนนี้';
   var late=s.arrears>0.5?'<div class="sub late">ค้างจากก่อนหน้า '+money(s.arrears)+'</div>':'';
-  return '<div class="it'+(isDone?' done':'')+'" data-lid="'+l.id+'"><div class="h"><b><button onclick="go(\'card\',\''+l.id+'\')">'+esc(l.name)+'</button></b><span class="tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?'รายวัน '+s.idx+'/24':'รายเดือน')+'</span><span class="amt">'+money(s.dueToday)+'</span></div><div class="sub">'+sub+'</div>'+late+btns(l,TODAY,Math.round(s.dueToday*100)/100,s.todayMark)+'</div>';
+  return '<div class="it'+(isDone?' done':'')+'" data-lid="'+l.id+'"><div class="h"><b><button onclick="go(\'card\',\''+l.id+'\')">'+esc(l.name)+'</button></b><span class="tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?'รายวัน '+s.idx+'/'+ND(l):'รายเดือน')+'</span><span class="amt">'+money(s.dueToday)+'</span></div><div class="sub">'+sub+'</div>'+late+btns(l,TODAY,Math.round(s.dueToday*100)/100,s.todayMark)+'</div>';
 }
 /* ---- animation after a tick on the daily screen: a coin flies into the total, the total counts up, all done = confetti ---- */
 var FXSEQ=0,FX=null,CALM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -541,7 +541,7 @@ function vList(){
     if(D.length){var a={p:0,i:0,pd:0,rm:0,ar:0};D.forEach(function(s){a.p+=+s.l.principal||0;a.i+=loanLive(s.l)&&!s.ended?s.inst:0;a.pd+=s.paid;a.rm+=s.remaining;a.ar+=s.arrears});
       h+='<div class="tbw"><table class="tb st"><tr><th>ชื่อ</th><th>ค้าง</th><th>วันในรอบ</th><th>วันละ</th><th>จ่ายแล้ว</th><th>คงเหลือ</th><th>เงินต้น</th><th>ครบรอบ</th></tr>'+
         sumTr('<td>รวม</td>'+red(a.ar)+'<td></td><td class="n">'+money(a.i)+'</td><td class="n">'+money(a.pd)+'</td><td class="n">'+money(a.rm)+'</td><td class="n">'+money(a.p)+'</td><td></td>');
-      D.forEach(function(s){var l=s.l;h+=tr(l)+red(s.arrears)+'<td class="n">'+(!loanLive(l)?'ปิดแล้ว':s.ended?'ครบ 24 วัน':s.idx?s.idx+'/24':'เริ่ม '+thD(s.days[0]))+'</td><td class="n">'+money(s.inst)+'</td><td class="n">'+money(s.paid)+'</td><td class="n">'+money(s.remaining)+'</td><td class="n">'+money(l.principal)+'</td><td class="n">'+thD(s.last)+'</td></tr>'});
+      D.forEach(function(s){var l=s.l;h+=tr(l)+red(s.arrears)+'<td class="n">'+(!loanLive(l)?'ปิดแล้ว':s.ended?'ครบ '+ND(l)+' วัน':s.idx?s.idx+'/'+ND(l):'เริ่ม '+thD(s.days[0]))+'</td><td class="n">'+money(s.inst)+'</td><td class="n">'+money(s.paid)+'</td><td class="n">'+money(s.remaining)+'</td><td class="n">'+money(l.principal)+'</td><td class="n">'+thD(s.last)+'</td></tr>'});
       h+='</table></div>'}
     else h+='<div class="empty" style="margin-bottom:14px">ไม่มีลูกหนี้แบบนี้</div>';
     // monthly: fee only
@@ -558,8 +558,8 @@ function vList(){
   rows.forEach(function(s){var l=s.l,k=kind(s),chip;
     if(!loanLive(l))chip='<span class="chip off">ปิดแล้ว</span>';
     else if(k==='late')chip='<span class="chip late">ค้าง '+money(s.arrears)+'</span>';
-    else if(k==='end')chip='<span class="chip due">ครบ 24 วัน</span>';
-    else if(l.type==='d')chip='<span class="chip'+(s.todayMark&&s.todayMark!=='x'?'':' due')+'">'+(s.idx?'วันที่ '+s.idx+'/24':'เริ่ม '+thD(s.days[0]))+'</span>';
+    else if(k==='end')chip='<span class="chip due">ครบ '+ND(l)+' วัน</span>';
+    else if(l.type==='d')chip='<span class="chip'+(s.todayMark&&s.todayMark!=='x'?'':' due')+'">'+(s.idx?'วันที่ '+s.idx+'/'+ND(l):'เริ่ม '+thD(s.days[0]))+'</span>';
     else chip='<span class="chip'+(k==='due'?' due':'')+'">'+(s.next===TODAY?'วันนี้':s.next?thD(s.next):'')+'</span>';
     h+='<button class="row" onclick="go(\'card\',\''+l.id+'\')"><div class="av">'+esc(letter(l.name))+'</div><div class="t"><b>'+esc(l.name)+'</b><span>'+(l.type==='d'?'รายวัน · วันละ '+money(dInst(l)):'รายเดือน · ทุกวันที่ '+(+((s.nextDue||{}).date||l.start).slice(8)))+' · เงินต้น '+money(l.principal)+'</span>'+idLine(l)+'</div>'+chip+'</button>'});
   return h;
@@ -576,10 +576,10 @@ function vCard(id){
   if(s.arrears>0.5)h+='<div class="debt">ค้างรวม '+money(s.arrears)+(l.type==='d'?' (ขาด '+s.miss+' วัน)':' ('+s.miss+' งวด)')+'</div>';
   else if(loanLive(l))h+='<div class="okb">✓ ไม่มียอดค้าง</div>';
   if(l.type==='d'){
-    h+='<div class="card"><div class="g2"><div><span>รอบที่ '+(l.cycle||1)+' · รายวัน 24 วัน</span><b>เงินต้น '+money(l.principal)+'</b></div><div><span>ค่าธรรมเนียม '+(+l.rate)+'%</span><b>ยอดคืน '+money(s.total)+'</b></div>'+
+    h+='<div class="card"><div class="g2"><div><span>รอบที่ '+(l.cycle||1)+' · รายวัน '+ND(l)+' วัน</span><b>เงินต้น '+money(l.principal)+'</b></div><div><span>ค่าธรรมเนียม '+(+l.rate)+'%</span><b>ยอดคืน '+money(s.total)+'</b></div>'+
       '<div><span>จ่ายแล้ว</span><b>'+money(s.paid)+'</b></div><div><span>คงเหลือ</span><b>'+money(s.remaining)+'</b></div>'+
       '<div><span>วันละ</span><b>'+money(s.inst)+'</b></div><div><span>ช่วงจ่าย</span><b>'+thD(s.days[0])+' – '+thD(s.last)+'</b></div></div></div>';
-    h+='<div class="card"><h2>24 วันของรอบนี้</h2><div class="dots">'+s.dayStat.map(function(x,i){return '<button class="'+x.st+'" title="'+thD(x.d)+'" onclick="openDay(\''+l.id+'\',\''+x.d+'\')">'+(i+1)+'</button>'}).join('')+'</div>'+
+    h+='<div class="card"><h2>'+ND(l)+' วันของรอบนี้</h2><div class="dots">'+s.dayStat.map(function(x,i){return '<button class="'+x.st+'" title="'+thD(x.d)+'" onclick="openDay(\''+l.id+'\',\''+x.d+'\')">'+(i+1)+'</button>'}).join('')+'</div>'+
       '<div class="lg">เขียว = เงินสด · น้ำเงิน = โอน · เหลือง = จ่ายไม่ครบ · แดง = ไม่จ่าย · กรอบเหลือง = วันนี้<br>กดที่วันเพื่อแก้ไข</div></div>';
   }else{
     var nd=s.nextDue;
@@ -708,7 +708,7 @@ function savePay(){
 function openDay(lid,d){
   var l=loan(lid),s=stat(B,l),x=s.dayStat.filter(function(y){return y.d===d})[0],i=s.days.indexOf(d)+1;
   F={lid:lid,d:d};
-  openSheet('<h2>'+esc(l.name)+' · วันที่ '+i+'/24</h2><div class="k" style="margin-bottom:12px">'+thDY(d)+' · ยอดวันนี้ '+money(s.inst)+(x.a>0?' · จ่ายแล้ว '+money(x.a):'')+'</div>'+
+  openSheet('<h2>'+esc(l.name)+' · วันที่ '+i+'/'+ND(l)+'</h2><div class="k" style="margin-bottom:12px">'+thDY(d)+' · ยอดวันนี้ '+money(s.inst)+(x.a>0?' · จ่ายแล้ว '+money(x.a):'')+'</div>'+
     btns(l,d,Math.round(s.inst*100)/100,(B.pays.filter(function(p){return p.loan===lid&&p.for===d&&p.auto})[0]||{}).m)+
     '<button class="btn ghost" onclick="clearDay()">ล้างวันนี้ (ยังไม่ได้บันทึก)</button>');
 }
@@ -727,7 +727,7 @@ function cyPrev(){var a=num($('fAmt').value),r=num($('fRate').value),st=$('fStar
 function saveCycle(){
   var o=loan(F.lid),a=num($('fAmt').value),r=num($('fRate').value),st=$('fStart').value;
   if(!(a>0))return $('fErr').textContent='ใส่เงินต้น';if(!st)return $('fErr').textContent='เลือกวันที่';
-  var s=stat(B,o),n={id:uid(),name:o.name,phone:o.phone,type:'d',principal:a,rate:r,start:st,method:o.method,cycle:(o.cycle||1)+1,prev:o.id,created:TODAY};if(o.idno)n.idno=o.idno;
+  var s=stat(B,o),n={id:uid(),name:o.name,phone:o.phone,type:'d',principal:a,rate:r,start:st,method:o.method,cycle:(o.cycle||1)+1,prev:o.id,created:TODAY};if(o.idno)n.idno=o.idno;if(o.days)n.days=o.days;
   if(s.remaining<0.5)o.closed=TODAY;o.next=n.id;B.loans.push(n);closeSheet();save();toast('เริ่มรอบที่ '+n.cycle);go('card',n.id);
 }
 function openShift(lid){
