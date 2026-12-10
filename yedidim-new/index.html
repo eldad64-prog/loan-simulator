@@ -421,6 +421,12 @@ h1{text-shadow:0 1px 0 #fff,0 3px 6px rgba(40,34,110,.15)}
 .agb-t{flex:1;min-width:0}
 .agb-t b{display:block;font-family:var(--display);font-weight:400;font-size:21px;color:var(--pt-ink,#1E1B3A);line-height:1.15}
 .agb-t small{display:block;font-size:13.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.ordh{display:flex;align-items:center;justify-content:space-between}
+.ordt{font-family:var(--body,inherit);font-size:14px;font-weight:700;color:#3B32A8;background:#fff;border:1.5px solid #CFCDE0;border-radius:99px;padding:8px 14px;min-height:40px}
+.ordt.on{background:#3B32A8;color:#fff;border-color:#3B32A8}
+.agb.ordm{cursor:default}.ordb{flex:none;display:flex;gap:8px}
+.ordb button{width:48px;height:48px;border-radius:14px;background:#fff;border:1.5px solid #CFCDE0;font-size:18px;color:#3B32A8;box-shadow:0 3px 0 #CFCDE0}
+.ordb button:active{transform:translateY(2px);box-shadow:0 1px 0 #CFCDE0}.ordb button:disabled{opacity:.3}
 .agb-s{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .agb-s i{font-style:normal;font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.agb.tap::after{animation:none}}
@@ -764,15 +770,24 @@ function renderHome(){
     var st=!t.n?'<span class="tag n">בלי הלוואות</span>':late?'<span class="tag late">באיחור</span>':nd===today?'<span class="tag due">היום</span>':nd!=null?'<span class="tag n">בעוד '+(nd-today)+' ימים</span>':any&&allPaid?'<span class="tag ok">התקבל</span>':t.acc===t.n?'<span class="tag acc">צבירה</span>':'';
     return {p:p,t:t,nd:nd,late:late,st:st}});
   ags.sort(function(a,b){return (b.late-a.late)||((a.nd==null?99:a.nd)-(b.nd==null?99:b.nd))||(b.t.principal-a.t.principal)});
-  h+='<div class="sec">הסוכנים</div><div class="agg">';
+  /* Eldad's own order (set with "שינוי סדר") wins; agents added later go to the end */
+  if(D.people.some(function(p){return p.ord!=null})){var pos={};ags.forEach(function(a,i){pos[a.p.id]=i});
+    ags.sort(function(a,b){var x=a.p.ord!=null?a.p.ord:1e6+pos[a.p.id],y=b.p.ord!=null?b.p.ord:1e6+pos[b.p.id];return x-y})}
+  renderHome.ids=ags.map(function(a){return a.p.id});
+  h+='<div class="sec ordh"><span>הסוכנים</span><button class="ordt'+(ORDM?' on':'')+'" onclick="ORDM=!ORDM;render()">'+(ORDM?'✓ סיום':'↕ שינוי סדר')+'</button></div><div class="agg">';
   ags.forEach(function(a){if(a.p.ag&&!AGB[a.p.ag])kbLoad(a.p.ag)});
-  ags.forEach(function(a){var p=a.p,t=a.t;
+  ags.forEach(function(a,i){var p=a.p,t=a.t;
+    if(ORDM){h+='<div class="agb ordm" style="'+pTint(p.id)+'"><span class="agb-av">'+esc(letter(p.name))+'</span><span class="agb-t"><b>'+esc(p.name)+'</b></span><span class="ordb"><button aria-label="למעלה" '+(i?'':'disabled')+' onclick="agMove(\''+p.id+'\',-1)">▲</button><button aria-label="למטה" '+(i<ags.length-1?'':'disabled')+' onclick="agMove(\''+p.id+'\',1)">▼</button></span></div>';return}
     h+='<button class="agb" style="'+pTint(p.id)+'" onclick="agTap(this,\''+p.id+'\')"><span class="agb-av">'+esc(letter(p.name))+'</span><span class="agb-t"><b>'+esc(p.name)+'</b><small>'+(t.n?money(t.principal)+' · '+(t.acc===t.n?'נוסף לקרן '+money(t.fee):'לך '+money(t.me)):'עוד אין כסף מאלדד')+(agLine(p)?'<br>📒 '+agLine(p):'')+'</small></span><span class="agb-s">'+a.st+(a.nd!=null?'<i>'+a.nd+' לחודש</i>':'')+'</span></button>'});
   h+='</div>';
   h+='<button class="btn pri full" style="margin-top:6px" onclick="openNewAgent()">+ סוכן חדש</button>';
   $('view').innerHTML=h;
 }
 
+/* reorder the agents: move one up (-1) or down (+1); the whole order is saved on the people */
+var ORDM=false;
+function agMove(pid,dir){var ids=(renderHome.ids||[]).slice(),i=ids.indexOf(pid),j=i+dir;if(i<0||j<0||j>=ids.length)return;
+  ids[i]=ids[j];ids[j]=pid;ids.forEach(function(id,k){var p=person(id);if(p)p.ord=k});save(true);render()}
 /* tap on an agent button: the key sinks, a light ring spreads, then the agent's page opens */
 function agTap(el,pid){if(el.classList.contains('tap'))return;el.classList.add('tap');setTimeout(function(){el.classList.remove('tap');go('p',pid)},230)}
 /* ================= person ================= */
