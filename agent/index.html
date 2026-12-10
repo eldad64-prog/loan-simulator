@@ -337,8 +337,17 @@ function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if
   cloud.admin=false;route={v:'today'};closeSheet();render();window.scrollTo(0,0)}
 function ydBack(){try{if(window.parent!==window&&window.parent.agFrameClose)return window.parent.agFrameClose()}catch(e){}history.back()}
 function exitView(){if(FROM_YD)return ydBack();VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
-function vBar(){return '<div class="vbar"><div><span>👁 צפייה בלבד</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button>'+'</div></div>'}
-function save(){if(VIEW){B=JSON.parse(JSON.stringify(ADM.books[VIEW.id]||{rev:0,loans:[],pays:[]}));closeSheet();render();toast(LANG==='he'?'זה מצב צפייה: רק הסוכן מעדכן את הספר':'ดูอย่างเดียว');return}
+/* manager edits the agent's book (allowed since 10.12): same check as the agent's own save, so two devices never overwrite each other */
+async function viewPush(){var id=VIEW.id,base=(ADM.rev&&ADM.rev[id])||0;cloud.state='busy';
+  var chk=await cloud.sb.from('ag_state').select('data,rev').eq('agent_id',id).maybeSingle();
+  if(chk.data&&(+chk.data.rev||0)>base){var nb=chk.data.data||{};nb.loans=nb.loans||[];nb.pays=nb.pays||[];ADM.books[id]=nb;ADM.rev[id]=+chk.data.rev||0;B=JSON.parse(JSON.stringify(nb));cloud.state='ok';closeSheet();render();
+    toast(LANG==='he'?'הסוכן עדכן בינתיים. נטען מחדש, עשה שוב':'มีข้อมูลใหม่ ลองอีกครั้ง');return}
+  var data=JSON.parse(JSON.stringify(B));delete data._at;
+  var r=await cloud.sb.from('ag_state').upsert({agent_id:id,data:data,rev:B.rev||0,updated_at:new Date().toISOString()},{onConflict:'agent_id'});
+  if(r.error){cloud.state='err';toast((LANG==='he'?'לא נשמר: ':'บันทึกไม่สำเร็จ: ')+r.error.message);return}
+  ADM.rev[id]=B.rev||0;cloud.state='ok';try{if(window.parent!==window&&window.parent.agBookChanged)window.parent.agBookChanged(id)}catch(e){}if($('shade').hidden)render()}
+function vBar(){return '<div class="vbar"><div><span>✏️ עריכה כמנהל</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button>'+'</div></div>'}
+function save(){if(VIEW){B.rev=(+B.rev||0)+1;ADM.books[VIEW.id]=JSON.parse(JSON.stringify(B));render();if(!VIEW.demo)viewPush();return}
   B.rev=(+B.rev||0)+1;lsSet(cacheKey(),JSON.stringify(B));render();queuePush()}
 function loan(id){return B.loans.filter(function(l){return l.id===id})[0]}
 
@@ -438,7 +447,7 @@ function waNum(p){var d=String(p||'').replace(/\D/g,'');if(!d)return '';if(d.cha
 function render(){
   if(cloud.admin)return renderAdmin();
   var nav=$('nav');nav.hidden=false;
-  var tabs=[['today','✓','วันนี้'],['list','☰','ลูกหนี้'],['sum','▦','สรุป'],['new','＋','เงินกู้ใหม่']];if(VIEW)tabs.pop();
+  var tabs=[['today','✓','วันนี้'],['list','☰','ลูกหนี้'],['sum','▦','สรุป'],['new','＋','เงินกู้ใหม่']];
   nav.innerHTML=tabs.map(function(t){return '<button class="'+(route.v===t[0]||(route.v==='card'&&t[0]==='list')?'on':'')+'" onclick="'+(t[0]==='new'?'openLoan()':'go(\''+t[0]+'\')')+'"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join('');
   var h=(VIEW?vBar():'')+(route.v==='list'?vList():route.v==='card'?vCard(route.id):route.v==='sum'?vSum():vToday());
   var oldW={};document.querySelectorAll('.bar i').forEach(function(e,i){oldW[i]=e.style.width});
@@ -506,7 +515,6 @@ function confetti(){var cols=['#F2B134','#0E5A43','#2F5E8C','#1FAF55','#FFD24D',
     d.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:'translate('+dx+'px,'+dy+'px) rotate('+rot+'deg)',opacity:0}],{duration:1100+Math.random()*500,easing:'cubic-bezier(.2,.6,.4,1)'}).onfinish=(function(n){return function(){n.remove()}})(d)}}
 // tap cash / transfer / not paid for one due date; tapping the same choice again removes it
 function mark(lid,forDate,amount,m){
-  if(VIEW){toast(LANG==='he'?'זה מצב צפייה: רק הסוכן מסמן תשלומים':'ดูอย่างเดียว');return}
   var ev=window.event,tg=ev&&ev.target&&ev.target.getBoundingClientRect?ev.target.getBoundingClientRect():null,hb=document.querySelector('.hero b');
   var wasSame=B.pays.some(function(p){return p.loan===lid&&p.for===forDate&&p.auto&&p.m===m});
   var left=document.querySelectorAll('#app .it:not(.done) .bt').length;
@@ -610,7 +618,7 @@ function vSum(){
   var h='<div class="top"><div class="k">สรุป</div>'+syncTag()+'</div><div class="mnav"><button onclick="SUM_M=\''+nextM+'\';render()" '+(cur?'disabled style="opacity:.3"':'')+' aria-label="เดือนถัดไป">‹</button><h1 style="margin:0">'+thMon(SUM_M)+(cur?' (ถึงวันนี้)':'')+'</h1><button onclick="SUM_M=\''+prevM+'\';render()" aria-label="เดือนก่อน">›</button></div>';
   h+='<div class="hero"><span>รับแล้ว'+(cur?'เดือนนี้':'ในเดือน')+'</span><b>'+money(t.got)+'</b><div class="bar"><i style="width:'+pc+'%"></i></div><small>จากที่ควรได้'+(cur?'ถึงวันนี้':'ทั้งเดือน')+' '+money(t.expect)+'</small></div>';
   h+='<div class="pm"><div>เงินสด<b>'+money(t.cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(t.tr)+'</b></div></div>';
-  h+=cycTable(B,true);
+  h+=cycTable(B,false);
   h+='<div class="card"><h2>ยอดค้างตอนนี้ '+money(b.arrears)+'</h2>'+(b.late.length?b.late.map(function(s){return '<div class="rowx l" onclick="go(\'card\',\''+s.l.id+'\')" style="cursor:pointer"><b>'+esc(s.l.name)+'</b><span>'+(s.l.type==='d'?'ขาด '+s.miss+' วัน':'รายเดือน '+s.miss+' งวด')+' · '+money(s.arrears)+'</span></div>'}).join(''):'<div class="k">ไม่มีใครค้าง 👍</div>')+'</div>';
   h+='<div class="card"><div class="g2"><div><span>เงินต้นที่ปล่อยอยู่</span><b>'+money(b.out)+'</b></div><div><span>ลูกหนี้</span><b>'+b.n+' คน</b></div>'+
     '<div><span>ครบรอบภายใน 7 วัน</span><b>'+b.endWeek+' คน</b></div>'+(cur?'<div><span>ค่าธรรมเนียมที่คาดในรอบนี้</span><b>'+money(cycNums(B).a.fe)+'</b></div>':'<div><span>ค่าธรรมเนียมในเดือน</span><b>'+money(t.fee)+'</b></div>')+'</div></div>';
@@ -637,7 +645,7 @@ function cycTable(B,edit){
     '<div class="k" style="margin:-4px 0 14px;line-height:1.6">'+(sh?'ส่วนแบ่งของตัวแทน '+(Math.round(sh*10)/10)+'% · ส่วนของผู้จัดการคงที่ '+money(c.a.fe*(1-k)):'ยังไม่ได้ตั้งส่วนแบ่งของตัวแทน')+(edit?' <button class="btn ghost" style="display:inline-block;width:auto;padding:4px 12px;margin:0 6px;font-size:13px" onclick="openShare()">ตั้งส่วนแบ่ง</button>':'')+'<br>ยอดที่ขาดจะหักจากส่วนของตัวแทนเท่านั้น</div>';
 }
 function openShare(){openSheet('<h2>ส่วนแบ่งของตัวแทน</h2><div class="err" id="fErr"></div><div class="fl"><label for="fShare">ส่วนแบ่ง % จากค่าธรรมเนียม</label><input id="fShare" type="number" inputmode="decimal" step="0.1" value="'+(+B.share||'')+'" style="direction:ltr;text-align:left"></div><button class="btn" onclick="saveShare()">บันทึก</button><button class="btn ghost" onclick="closeSheet()">ยกเลิก</button>')}
-function saveShare(){var v=num($('fShare').value);if(!(v>=0&&v<=100))return $('fErr').textContent='ต้องเป็น 0–100';B.share=v;closeSheet();save();toast('บันทึกแล้ว')}
+function saveShare(){return closeSheet(); /* only Eldad sets the agent's share (in Yedidim) */var v=num($('fShare').value);if(!(v>=0&&v<=100))return $('fErr').textContent='ต้องเป็น 0–100';B.share=v;closeSheet();save();toast('บันทึกแล้ว')}
 
 /* ================= sheets ================= */
 var F={};
@@ -805,8 +813,8 @@ function showInvite(a){var link=linkFor(a.code);
 async function adminLoad(){
   var a=await cloud.sb.from('ag_agents').select('*').order('created_at');
   if(a.error){$('app').innerHTML='<div class="empty">'+esc(a.error.message)+'</div>';return}
-  ADM.agents=a.data||[];var s=await cloud.sb.from('ag_state').select('agent_id,data,updated_at');ADM.books={};
-  (s.data||[]).forEach(function(r){var d=r.data||{};d.loans=d.loans||[];d.pays=d.pays||[];d._at=r.updated_at;ADM.books[r.agent_id]=d});
+  ADM.agents=a.data||[];var s=await cloud.sb.from('ag_state').select('agent_id,data,rev,updated_at');ADM.books={};ADM.rev={};
+  (s.data||[]).forEach(function(r){var d=r.data||{};d.loans=d.loans||[];d.pays=d.pays||[];d._at=r.updated_at;ADM.books[r.agent_id]=d;ADM.rev[r.agent_id]=+r.rev||0});
   if(WANT_SEL&&ADM.agents.some(function(x){return x.id===WANT_SEL})){var w=WANT_SEL;WANT_SEL=null;return viewAs(w)}
   if(VIEW)return;
   renderAdmin();
@@ -870,7 +878,7 @@ function start(){
   if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
   if(!window.supabase){$('app').innerHTML='<div class="gate"><h1>ไม่มีอินเทอร์เน็ต</h1><p>ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</p></div>';return}
-  if(FROM_YD){try{var pd=window.parent!==window&&window.parent.agDemoBook?window.parent.agDemoBook(WANT_SEL):null;if(pd){ADM={agents:[pd.agent],books:{},sel:null};ADM.books[pd.agent.id]=pd.B;viewAs(pd.agent.id);return}}catch(e){}}
+  if(FROM_YD){try{var pd=window.parent!==window&&window.parent.agDemoBook?window.parent.agDemoBook(WANT_SEL):null;if(pd){ADM={agents:[pd.agent],books:{},sel:null,rev:{}};ADM.books[pd.agent.id]=pd.B;viewAs(pd.agent.id);VIEW.demo=true;return}}catch(e){}}
   if(FROM_YD){ /* from Yedidim: borrow Yedidim's live login (asked from the Yedidim window itself), never an old book login */
     $('app').innerHTML='<div class="empty">טוען את הספר…</div>';
     ydSession().then(function(yd){
