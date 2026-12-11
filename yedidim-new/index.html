@@ -466,6 +466,9 @@ h1{text-shadow:0 1px 0 #fff,0 3px 6px rgba(40,34,110,.15)}
 .k-lsum span{font-weight:700;color:var(--jade)}.k-lsum b{font-family:var(--display);font-weight:400;font-size:21px;color:var(--jade)}.k-lsum small{color:var(--muted);font-size:13.5px}
 .k-larr{background:var(--red-soft);color:var(--red);border-radius:12px;padding:8px 10px;margin-top:6px;font-weight:700}
 .agf{position:fixed;inset:0;z-index:45;background:#ECEBF5}
+/* computer: a button widens the page (and the agent book inside it) */
+.widebtn{display:none;position:fixed;top:12px;left:12px;z-index:30;border-radius:99px;padding:7px 14px;font-weight:700;font-size:14px;color:#3B32A8;background:linear-gradient(180deg,#fff,#EEEDF7);box-shadow:inset 0 1px 0 #fff,0 3px 0 #D6D4E6,0 10px 16px -10px rgba(36,29,120,.45);border:0;cursor:pointer}
+@media(min-width:800px){.widebtn{display:block}html.wide .wrap{max-width:1100px}html.wide #agbook{max-width:1100px}html.wide .sheet{max-width:720px}}
 #agbook{max-width:560px;margin:0 auto}#agbook iframe{display:block;width:100%;height:100vh;height:100dvh;border:0;background:#F4F7F5}
 body.inbook .tabs{display:none}body.inbook .wrap{padding-bottom:0}
 .k-top{display:flex;gap:6px;align-items:center}.k-pill{border:1.5px solid #D6D4E6;border-radius:99px;padding:5px 12px;font-size:13.5px;font-weight:700;color:#3B32A8;background:#fff;min-height:38px}
@@ -2391,6 +2394,13 @@ function dxLead(code){var inv=LD.inv.find(function(x){return x.code===code});if(
 load();readHash();render();checkLock();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(function(){});
 try{cloudInit()}catch(e){cloud.state='err';cloud.msg='טעינת הענן נכשלה'}
+</script>
+<button class="widebtn" id="widebtn" onclick="wideToggle()"></button>
+<script>
+function wideSet(on){document.documentElement.classList.toggle('wide',on);var b=document.getElementById('widebtn');if(b)b.textContent=on?'📱 מסך צר':'🖥 מסך רחב';
+  try{var f=document.querySelector('#agbook iframe');if(f&&f.contentDocument)f.contentDocument.documentElement.classList.toggle('wide',on)}catch(e){}}
+function wideToggle(){var on=!document.documentElement.classList.contains('wide');try{localStorage.setItem('yd2.wide',on?'1':'')}catch(e){}wideSet(on)}
+wideSet((function(){try{return localStorage.getItem('yd2.wide')==='1'}catch(e){return false}})());
 </script>
 </body>
 </html>
