@@ -1048,7 +1048,10 @@ function hubGo(v){if(!VIEW){HUBV=v;return}if(v==='new'){if(route.v==='card'||rou
 function ydCard(){try{var w=window.parent;if(w!==window&&w.go&&YD_P){w.agFrameClose();w.go('p',YD_P);return}}catch(e){}ydBack()}
 async function ydSession(){
   try{var pc=window.parent!==window&&window.parent.cloud;if(pc&&pc.sb){var r=await pc.sb.auth.getSession();if(r&&r.data&&r.data.session)return r.data.session}}catch(e){}
-  return ydToken()}
+  var tk=ydToken();if(tk)return tk;
+  /* opened on its own (the preview link): renew Yedidim's saved login, the same way Yedidim itself does */
+  try{if(window.parent===window&&lsGet('yd2.auth')){var yc=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{auth:{storageKey:'yd2.auth',persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});var g=await yc.auth.getSession();if(g&&g.data&&g.data.session)return g.data.session}}catch(e){}
+  return null}
 function ydFail(msg){document.body.className='he';$('nav').hidden=true;$('app').innerHTML='<div class="gate" style="direction:rtl"><div class="logo">!</div><h1>הספר לא נפתח</h1><p>'+esc(msg)+'</p><button class="btn" onclick="ydBack()">חזרה לידידים</button></div>'}
 function ydToken(){try{var s=JSON.parse(localStorage.getItem('yd2.auth')||'null');if(s&&s.access_token&&s.user&&(+s.expires_at||0)*1000>Date.now()+60000)return s}catch(e){}return null}
 function start(){
