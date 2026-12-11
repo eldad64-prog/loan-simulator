@@ -474,7 +474,7 @@ function manyB(l,M){var n=M[gkeyA(l)]||0;return n>1?' <span class="many">มี 
 /* any past day: who had to pay, what was ticked, and when it was ticked (late ticks show) */
 var DAYSEL=null;
 function dayPick(k){DAYSEL=k===0?null:addD(DAYSEL||TODAY,k);if(DAYSEL&&DAYSEL>=TODAY)DAYSEL=null;render();window.scrollTo(0,0)}
-function dayNav(){var isT=!DAYSEL;return '<div class="dnav"><button onclick="dayPick(-1)">‹ วันก่อน</button>'+(isT?'':'<button onclick="dayPick(0)">วันนี้</button>')+'<button onclick="dayPick(1)" '+(isT?'disabled':'')+'>วันถัดไป ›</button></div>'}
+function dayNav(){var isT=!DAYSEL;return '<div class="dnav"><button onclick="dayPick(-1)">วันก่อน</button>'+(isT?'':'<button onclick="dayPick(0)">วันนี้</button>')+'<button onclick="dayPick(1)" '+(isT?'disabled':'')+'>วันถัดไป</button></div>'}
 function dueOn(dd){var rows=[];
   B.loans.forEach(function(l){if(l.start>=dd)return;if(l.closed&&l.closed<dd)return;var due=0;
     if(l.type==='d'){if(dDays(l).indexOf(dd)<0)return;due=dInst(l)}else{var x=mDues(l,dd).filter(function(q){return q.date===dd})[0];if(!x)return;due=x.amount}
