@@ -79,6 +79,10 @@ h2{font-size:16px;margin:0 0 8px}
 .row{display:flex;align-items:center;gap:10px;background:var(--s);border-radius:16px;padding:11px 12px;margin-bottom:8px;width:100%;border:0;text-align:inherit}
 .av{width:38px;height:38px;border-radius:50%;background:var(--js);color:var(--jade);display:grid;place-items:center;font-weight:700;flex:none}
 .row .t{flex:1;min-width:0}.row .t b{display:block}.row .t span{font-size:12.5px;color:var(--mu)}.row .t .idn{display:block;margin-top:2px}.row .t .idn b{display:inline;unicode-bidi:isolate;font-weight:600}.row .t .idn.no{color:#B4691F}
+.dnav{display:flex;gap:8px;margin:0 0 12px}.dnav button{flex:1;min-height:44px;border-radius:14px;background:#fff;border:1.5px solid #CFDCD5;font-weight:700;font-size:14px;color:var(--ink,#1A2B24)}.dnav button:disabled{opacity:.35}
+.rhy{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}.rhy span{border-radius:14px;padding:8px;text-align:center;font-size:13px;font-weight:700}.rhy b{display:block;font-size:24px}
+.rhy .ok{background:#E6F6EC;color:#155C34}.rhy .lt{background:#FFF6E0;color:#7A5000}.rhy .no{background:#FDECEA;color:#A8392B}
+.many{display:inline-block;font-size:12px;font-weight:700;color:#7A5000;background:#FFF1CC;border-radius:99px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle}
 .chip{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;white-space:nowrap;background:var(--js);color:var(--jade)}
 .chip.late{background:var(--rs);color:var(--red)}.chip.due{background:var(--gs);color:var(--gi)}.chip.off{background:#EEF1EF;color:var(--mu)}
 .mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -334,6 +338,7 @@ var VIEW=null;
 function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if(!a)return;VIEW=a;
   B=JSON.parse(JSON.stringify(ADM.books[id]||{rev:0,loans:[],pays:[]}));B.loans=B.loans||[];B.pays=B.pays||[];
   LANG=lsGet('ag1.lang')||'he';document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
+  try{if(window.parent!==window&&window.parent.agLang)window.parent.agLang(LANG)}catch(e){}
   cloud.admin=false;route={v:'today'};closeSheet();render();window.scrollTo(0,0)}
 function ydBack(){try{if(window.parent!==window&&window.parent.agFrameClose)return window.parent.agFrameClose()}catch(e){}history.back()}
 function exitView(){if(FROM_YD)return ydBack();VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
@@ -346,7 +351,7 @@ async function viewPush(){var id=VIEW.id,base=(ADM.rev&&ADM.rev[id])||0;cloud.st
   var r=await cloud.sb.from('ag_state').upsert({agent_id:id,data:data,rev:B.rev||0,updated_at:new Date().toISOString()},{onConflict:'agent_id'});
   if(r.error){cloud.state='err';toast((LANG==='he'?'לא נשמר: ':'บันทึกไม่สำเร็จ: ')+r.error.message);return}
   ADM.rev[id]=B.rev||0;cloud.state='ok';try{if(window.parent!==window&&window.parent.agBookChanged)window.parent.agBookChanged(id)}catch(e){}if($('shade').hidden)render()}
-function vBar(){return '<div class="vbar"><div><span>✏️ עריכה כמנהל</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button>'+'</div></div>'}
+function vBar(){if(EMB)return '';return '<div class="vbar"><div><span>✏️ עריכה כמנהל</span><b>הספר של '+esc(VIEW.name)+'</b></div><div class="vb-b"><button class="vb-x" onclick="exitView()">'+(FROM_YD?'חזרה לידידים':'חזרה')+'</button><button class="vb-w" onclick="sendInvite(\''+VIEW.id+'\')">📨 שליחת הקישור</button>'+'</div></div>'}
 function save(){if(VIEW){B.rev=(+B.rev||0)+1;ADM.books[VIEW.id]=JSON.parse(JSON.stringify(B));render();if(!VIEW.demo)viewPush();return}
   B.rev=(+B.rev||0)+1;lsSet(cacheKey(),JSON.stringify(B));render();queuePush()}
 function loan(id){return B.loans.filter(function(l){return l.id===id})[0]}
@@ -359,10 +364,10 @@ function go(v,id){route={v:v,id:id};closeSheet();render();window.scrollTo(0,0)}
 /* ---- Thai / Hebrew switch: screens are written in Thai; in Hebrew mode every Thai phrase on screen is swapped by this table.
    Borrower names stay as typed. WhatsApp texts to borrowers stay in Thai. ---- */
 var HE={'สมุดลูกหนี้':'ספר הלווים','กำลังบันทึก':'שומר','ยังไม่ได้บันทึก':'לא נשמר עדיין','บันทึกแล้ว':'נשמר','วันนี้':'היום','ลูกหนี้':'לווים','สรุป':'סיכום','เงินกู้ใหม่':'הלוואה חדשה','เงินสด':'מזומן','โอน':'העברה','ไม่จ่าย':'לא שילם','อัปเดตประจำวัน':'עדכון יומי','ยังไม่มีลูกหนี้':'עדיין אין לווים','กด':'לחץ','ด้านล่างเพื่อเริ่ม':'למטה כדי להתחיל','รับแล้ววันนี้':'התקבל היום','จากที่ต้องได้วันนี้':'מתוך מה שצריך להתקבל היום','ติ๊กแล้ว':'סומנו','จาก':'מתוך','โอนเข้าบัญชี':'העברה לחשבון','รอบที่':'סבב','ยังค้าง':'עוד חייב','จ่ายครบแล้ว':'שולם במלואו','เริ่มรอบใหม่':'סבב חדש','ดูรายละเอียด':'פרטים','ต้องเก็บวันนี้':'לגבות היום','ติ๊กครบทุกคนแล้ววันนี้':'כולם סומנו היום','ค้างจ่าย':'בפיגור','รายวัน':'יומי','รายเดือน':'חודשי','วัน':'ימים','ค้าง':'חוב','งวด':'תשלומים','บันทึกการจ่าย':'רישום תשלום','เตือน':'תזכורת','ติ๊กแล้ววันนี้':'סומנו היום','วันนี้ไม่มีใครต้องจ่าย':'אף אחד לא צריך לשלם היום','วันที่':'יום','เหลืออีก':'נשארו','ค่าธรรมเนียม':'עמלה','เปลี่ยนวันจ่าย':'שינוי יום תשלום','ค่าธรรมเนียมเดือนนี้':'עמלת החודש','ค้างจากก่อนหน้า':'חוב קודם','ยกเลิกแล้ว':'בוטל','บันทึก: ไม่จ่าย':'נרשם: לא שילם','บันทึก':'שמירה','ค้นหาชื่อ':'חיפוש לפי שם','ทั้งหมด':'הכול','ใกล้กำหนด':'מועד קרוב','ปกติ':'תקין','ปิดแล้ว':'נסגר','ไม่มีรายการ':'אין רשומות','เริ่ม':'מתחיל','วันละ':'ליום','เงินต้น':'קרן','กลับ':'חזרה','ค้างรวม':'חוב כולל','ไม่มียอดค้าง':'אין חוב','ยอดคืน':'להחזר','จ่ายแล้ว':'שולם','คงเหลือ':'נשאר','ช่วงจ่าย':'תקופת תשלום','เขียว':'ירוק','น้ำเงิน':'כחול','เหลือง':'צהוב','จ่ายไม่ครบ':'שולם חלקית','แดง':'אדום','กรอบเหลือง':'מסגרת צהובה','กดที่วันเพื่อแก้ไข':'לחיצה על יום מתקנת אותו','จ่ายแค่ค่าธรรมเนียม':'עמלה בלבד','ต่อเดือน':'לחודש','เริ่มกู้':'תחילת ההלוואה','งวดถัดไป':'התשלום הבא','งวดที่ผ่านมา':'תשלומים קודמים','จ่ายบางส่วน':'שולם חלקית','งวดแรก':'תשלום ראשון','รับเงินล่าสุด':'תקבולים אחרונים','ลบ':'מחיקה','บันทึกการจ่ายเงิน (จำนวนอื่น)':'רישום תשלום (סכום אחר)','ส่งข้อความเตือนทาง':'שליחת תזכורת דרך','เปลี่ยนวันจ่ายของเดือน':'שינוי יום התשלום בחודש','แก้ไขรายละเอียด':'עריכת פרטים','ปิดเงินกู้นี้ (คืนครบแล้ว)':'סגירת ההלוואה (הוחזרה במלואה)','เปิดเงินกู้นี้อีกครั้ง':'פתיחת ההלוואה מחדש','ลบ (บันทึกผิด)':'מחיקה (נרשם בטעות)','เดือนถัดไป':'החודש הבא','ถึงวันนี้)':'עד היום)','เดือนก่อน':'החודש הקודם','รับแล้ว':'התקבל','เดือนนี้':'החודש','ในเดือน':'בחודש','จากที่ควรได้':'מתוך מה שצריך היה להתקבל','ถึงวันนี้':'עד היום','ทั้งเดือน':'כל החודש','ยอดค้างตอนนี้':'חוב פתוח עכשיו','ไม่มีใครค้าง':'אף אחד לא בפיגור','เงินต้นที่ปล่อยอยู่':'קרן בחוץ','ครบรอบภายใน':'סבבים שנגמרים תוך','แก้ไขเงินกู้':'עריכת הלוואה','แก้ได้ทุกช่อง ถ้าบันทึกผิด':'אפשר לתקן כל שדה שנרשם בטעות','ตั้งค่าครั้งเดียวตอนเริ่มรอบ':'מגדירים פעם אחת בתחילת הסבב','ชื่อลูกหนี้':'שם הלווה','เบอร์โทร (สำหรับเตือนทาง':'טלפון (לתזכורות דרך','แบบการจ่าย':'סוג התשלום','เงินต้น (บาท)':'קרן (באט)','วันที่ให้กู้':'תאריך מתן ההלוואה','ปกติจ่ายด้วย':'בדרך כלל משלם ב','ยกเลิก':'ביטול','รายเดือน (จ่ายแค่ค่าธรรมเนียม)':'חודשי (עמלה בלבד)','ใส่เงินต้นและค่าธรรมเนียม แล้วจะเห็นยอดที่ต้องจ่าย':'מלא קרן ועמלה ותראה כמה משלמים','ยอดคืนทั้งหมด':'סה״כ להחזר','จ่ายวันละ':'תשלום יומי','แล้วเริ่มรอบใหม่ได้':'ואז אפשר סבב חדש','ทุกเดือน':'בכל חודש','เงินต้นคืนตอนปิดเงินกู้':'הקרן חוזרת בסגירת ההלוואה','ใส่ชื่อลูกหนี้':'כתוב שם לווה','ใส่เงินต้นเป็นตัวเลข':'כתוב קרן במספרים','ค่าธรรมเนียมต้องเป็น':'העמלה צריכה להיות','เลือกวันที่ให้กู้':'בחר תאריך הלוואה','จำนวนเงิน':'סכום','วันที่รับเงิน':'תאריך קבלה','รับเป็น':'התקבל ב','ระบบจะลงให้วันที่ยังไม่ได้จ่ายก่อน เรียงจากวันเก่าสุด':'התשלום נרשם קודם לימים שלא שולמו, מהישן לחדש','ใส่จำนวนเงิน':'כתוב סכום','เลือกวันที่':'בחר תאריך','ยอดวันนี้':'סכום ליום','ล้างวันนี้ (ยังไม่ได้บันทึก)':'ניקוי היום (לא נרשם)','ล้างแล้ว':'נוקה','ลบรายการนี้':'למחוק את הרשומה','ลบแล้ว':'נמחק','รอบเดิมยังค้าง':'בסבב הקודם נשאר חוב','ยังเก็บแยกไว้)':'נשמר בנפרד)','วันที่ให้กู้รอบใหม่':'תאריך הסבב החדש','ใส่เงินต้น':'כתוב קרן','เริ่มรอบที่':'התחיל סבב','เดือนที่เปลี่ยน คิดค่าธรรมเนียมตามจำนวนวันจริง (เดือนละ':'בחודש המעבר העמלה מחושבת לפי הימים בפועל (לחודש','ตัวแทนไม่เสียสักบาท':'הסוכן לא מפסיד אף באט','วันจ่ายใหม่':'יום תשלום חדש','งวดเปลี่ยน':'תשלום המעבר','จ่าย':'לתשלום','ปิดเงินกู้ของ':'לסגור את ההלוואה של','เปิดอีกครั้งแล้ว':'נפתח מחדש','และรายการจ่ายทั้งหมดของเงินกู้นี้':'וכל התשלומים של ההלוואה','ใช้เมื่อบันทึกผิดเท่านั้น)':'רק אם נרשם בטעות)','ใส่อีเมลของคุณ เราจะส่งลิงก์เข้าใช้ไปให้':'כתוב את המייל שלך ונשלח לך קישור כניסה','เปิดลิงก์บนโทรศัพท์เครื่องนี้':'פתח את הקישור בטלפון הזה','อีเมล':'מייל','ส่งลิงก์เข้าใช้':'שלח קישור כניסה','อีเมลไม่ถูกต้อง':'המייל לא תקין','กำลังส่ง':'שולח','ส่งไม่สำเร็จ':'השליחה נכשלה','ส่งแล้ว':'נשלח','เปิดอีเมล':'פתח את המייל','บนโทรศัพท์เครื่องนี้ แล้วกดลิงก์':'בטלפון הזה ולחץ על הקישור','ถ้าไม่เห็น ลองดูในสแปม)':'אם לא רואים, לבדוק בספאם)','เกิดข้อผิดพลาด':'שגיאה','ยังไม่มีสิทธิ์เข้าใช้':'אין עדיין הרשאה','อีเมลนี้ยังไม่ได้รับเชิญ':'המייל הזה לא הוזמן','ขอลิงก์เชิญจากผู้จัดการ แล้วเปิดลิงก์นั้นอีกครั้ง':'בקש קישור הזמנה מהמנהל ופתח אותו שוב','ออกจากระบบ':'יציאה','มีข้อมูลใหม่จากอีกเครื่อง':'יש נתונים חדשים ממכשיר אחר','โหลดข้อมูลล่าสุดแล้ว รายการสุดท้ายที่ทำในเครื่องนี้ยังไม่ได้บันทึก กรุณาทำอีกครั้ง':'הנתונים העדכניים נטענו. הפעולה האחרונה כאן לא נשמרה, עשה אותה שוב','เข้าใจแล้ว':'הבנתי','ไม่มีอินเทอร์เน็ต':'אין אינטרנט','ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง':'התחבר לאינטרנט ונסה שוב','รายการ':'רשימה','ตาราง':'טבלה','ชื่อ':'שם','แบบ':'סוג','งวดละ':'לתשלום','ถัดไป':'הבא','รวม':'סה״כ','งวดละ: รายวัน':'לתשלום: יומי','ต่อวัน':'ליום','ค่าธรรมเนียมต่อเดือน':'עמלה לחודש','กดที่ชื่อเพื่อเปิด':'לחיצה על שורה פותחת את הלווה','จ่ายรายวัน':'החזר יומי','จ่ายรายเดือน':'החזר חודשי','วันในรอบ':'יום בסבב','ครบรอบ':'סוף סבב','ค่าธรรมเนียม %':'עמלה %','วันจ่าย':'יום תשלום','ไม่มีลูกหนี้แบบนี้':'אין לווים מהסוג הזה'};
-(function(add){for(var k in add)if(HE[k]==null)HE[k]=add[k]})({'เลขบัตรประชาชน (13 หลัก)':'מספר תעודת זהות (13 ספרות)','เลขบัตรประชาชนต้องมี 13 หลัก':'מספר תעודת זהות צריך 13 ספרות','เลขบัตรประชาชน':'תעודת זהות','จำนวนวัน (จ่ายทุกวัน)':'מספר ימים (תשלום כל יום)','จำนวนวันต้องเป็น 1–365':'מספר הימים צריך להיות 1–365','จำนวนวันต้องเป็น':'מספר הימים צריך להיות','รายวัน':'יומי','ยังไม่มีเลขบัตร':'אין עדיין תעודת זהות','บัตร':'ת״ז','ใส่เลขบัตร':'הוספת מספר','หลัก)':'ספרות)','หลัก':'ספרות','เลขบัตรประชาชนต้องมี':'מספר תעודת זהות צריך','รอบปัจจุบัน':'הסבב הנוכחי','ประเภท':'סוג','ค่าธรรมเนียมที่คาด':'עמלה צפויה','ค่าธรรมเนียมสะสม':'עמלה שנצברה','ส่วนของตัวแทน (คาด)':'לסוכן – צפוי','ส่วนของตัวแทน (สะสม)':'לסוכן – נצבר','ส่วนแบ่งของตัวแทน':'חלק הסוכן','ยังไม่ได้ตั้งส่วนแบ่งของตัวแทน':'עוד לא הוגדר חלק הסוכן','ตั้งส่วนแบ่ง':'הגדרת אחוז','ยอดที่ขาดจะหักจากส่วนของตัวแทนเท่านั้น':'כל סכום חסר יורד רק מחלק הסוכן','ค่าธรรมเนียมที่ขาด':'עמלה חסרה','ค่าธรรมเนียมที่คาดในรอบนี้':'עמלה צפויה בסבב (יומי + חודשי)','ค่าธรรมเนียมในเดือน':'עמלה בחודש','ส่วนของผู้จัดการคงที่':'חלק המנהל קבוע','ส่วนแบ่ง % จากค่าธรรมเนียม':'חלק הסוכן % מהעמלה','ต้องเป็น':'צריך להיות','รายวัน':'יומי','รายเดือน':'חודשי','รวม':'סה״כ','บันทึก':'שמירה','ยกเลิก':'ביטול','รับแล้วเดือนนี้':'התקבל החודש','รับแล้วในเดือน':'התקבל בחודש','จากที่ควรได้ถึงวันนี้':'מתוך מה שצריך להתקבל עד היום','จากที่ควรได้ทั้งเดือน':'מתוך מה שצריך להתקבל בכל החודש'});
+(function(add){for(var k in add)if(HE[k]==null)HE[k]=add[k]})({'เลขบัตรประชาชน (13 หลัก)':'מספר תעודת זהות (13 ספרות)','เลขบัตรประชาชนต้องมี 13 หลัก':'מספר תעודת זהות צריך 13 ספרות','เลขบัตรประชาชน':'תעודת זהות','จำนวนวัน (จ่ายทุกวัน)':'מספר ימים (תשלום כל יום)','จำนวนวันต้องเป็น 1–365':'מספר הימים צריך להיות 1–365','จำนวนวันต้องเป็น':'מספר הימים צריך להיות','วันก่อน':'יום קודם','วันถัดไป':'יום הבא','วันที่ผ่านมา':'יום שעבר','รับสำหรับวันนั้น':'שולם עבור היום הזה','ติ๊กช้า':'סומנו באיחור','ติ๊กเมื่อ':'סומן ב־','ช้า':'באיחור','วันนั้นไม่มีใครต้องจ่าย':'ביום הזה אף לווה לא היה צריך לשלם','จังหวะการอัปเดต':'קצב העדכון','วันตรงเวลา':'ימים בזמן','ช้าหรือไม่ครบ':'באיחור או חלקי','ไม่ได้อัปเดต':'לא עודכנו','ตรงเวลา':'בזמן','ติ๊กครบทุกคนในวันนั้น':'כל הלווים סומנו באותו יום','เลขบัตร':'ת״ז','มีเงินกู้อื่นด้วย':'יש לו גם הלוואה נוספת','📊 ตรวจธุรกิจของลูกหนี้':'📊 אבחון עסק ללווה','ตรวจธุรกิจของลูกหนี้':'אבחון עסק ללווה','รายวัน':'יומי','ยังไม่มีเลขบัตร':'אין עדיין תעודת זהות','บัตร':'ת״ז','ใส่เลขบัตร':'הוספת מספר','หลัก)':'ספרות)','หลัก':'ספרות','เลขบัตรประชาชนต้องมี':'מספר תעודת זהות צריך','รอบปัจจุบัน':'הסבב הנוכחי','ประเภท':'סוג','ค่าธรรมเนียมที่คาด':'עמלה צפויה','ค่าธรรมเนียมสะสม':'עמלה שנצברה','ส่วนของตัวแทน (คาด)':'לסוכן – צפוי','ส่วนของตัวแทน (สะสม)':'לסוכן – נצבר','ส่วนแบ่งของตัวแทน':'חלק הסוכן','ยังไม่ได้ตั้งส่วนแบ่งของตัวแทน':'עוד לא הוגדר חלק הסוכן','ตั้งส่วนแบ่ง':'הגדרת אחוז','ยอดที่ขาดจะหักจากส่วนของตัวแทนเท่านั้น':'כל סכום חסר יורד רק מחלק הסוכן','ค่าธรรมเนียมที่ขาด':'עמלה חסרה','ค่าธรรมเนียมที่คาดในรอบนี้':'עמלה צפויה בסבב (יומי + חודשי)','ค่าธรรมเนียมในเดือน':'עמלה בחודש','ส่วนของผู้จัดการคงที่':'חלק המנהל קבוע','ส่วนแบ่ง % จากค่าธรรมเนียม':'חלק הסוכן % מהעמלה','ต้องเป็น':'צריך להיות','รายวัน':'יומי','รายเดือน':'חודשי','รวม':'סה״כ','บันทึก':'שמירה','ยกเลิก':'ביטול','รับแล้วเดือนนี้':'התקבל החודש','รับแล้วในเดือน':'התקבל בחודש','จากที่ควรได้ถึงวันนี้':'מתוך מה שצריך להתקבל עד היום','จากที่ควรได้ทั้งเดือน':'מתוך מה שצריך להתקבל בכל החודש'});
 var HEK=Object.keys(HE).sort(function(a,b){return b.length-a.length});
 function n1(n,one,many){return +n===1?one:n+' '+many}
-var HEPRE=[[/ขาด (\d+) วัน/g,function(m,n){return +n===1?'חסר יום אחד':'חסרים '+n+' ימים'}],[/ค้าง (\d+) งวด/g,function(m,n){return +n===1?'חסר תשלום אחד':'חסרים '+n+' תשלומים'}],
+var HEPRE=[[/มี (\d+) เงินกู้/g,'$1 הלוואות'],[/ขาด (\d+) วัน/g,function(m,n){return +n===1?'חסר יום אחד':'חסרים '+n+' ימים'}],[/ค้าง (\d+) งวด/g,function(m,n){return +n===1?'חסר תשלום אחד':'חסרים '+n+' תשלומים'}],
   [/ครบทุกวันแล้ว/g,'כל הימים הסתיימו'],[/ครบ (\d+) วันแล้ว/g,'נגמרו $1 הימים'],[/ครบ (\d+) วัน/g,'נגמרו $1 ימים'],[/(\d+) วันของรอบนี้/g,'$1 הימים של הסבב'],
   [/จ่ายทุกวันที่ (\d+)/g,'תשלום בכל $1 לחודש'],[/จากนั้นทุกวันที่ (\d+)/g,'ומשם בכל $1 לחודש'],[/เปลี่ยนเป็นทุกวันที่ (\d+)/g,'שונה ל-$1 בכל חודש'],[/ทุกวันที่ (\d+)/g,'בכל $1 לחודש'],
   [/(\d+) วัน(?![ก-๛])/g,function(m,n){return n1(n,'יום אחד','ימים')}],[/(\d+) งวด/g,function(m,n){return n1(n,'תשלום אחד','תשלומים')}],[/(\d+) คน/g,function(m,n){return n1(n,'לווה אחד','לווים')}]];
@@ -437,7 +442,7 @@ function txWalk(n){if(n.nodeType===3)return txNode(n);if(n.nodeType!==1||n.tagNa
 new MutationObserver(function(ms){if(LANG!=='he')return;ms.forEach(function(m){if(m.type==='characterData')txNode(m.target);else m.addedNodes.forEach(txWalk)})}).observe(document.body,{childList:true,subtree:true,characterData:true});
 function ask(m){return confirm(tx(m))}
 function langBtn(){return '<button class="lang" onclick="setLang()" style="font-size:14px;padding:6px 13px">🌐 '+(LANG==='he'?'ไทย':'עברית')+'</button>'}
-function setLang(){LANG=LANG==='he'?'th':'he';lsSet('ag1.lang',LANG);document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
+function setLang(){LANG=LANG==='he'?'th':'he';lsSet('ag1.lang',LANG);try{if(window.parent!==window&&window.parent.agLang)window.parent.agLang(LANG)}catch(e){}document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
   if($('gMail'))gate();else render();txWalk(document.body)}
 function syncTag(){return '<span style="display:flex;gap:6px;align-items:center">'+langBtn()+syncTag0()+'</span>'}
 function syncTag0(){var s=cloud.state;return '<span class="sync '+(s==='busy'?'busy':s==='err'?'err':'')+'">'+(s==='busy'?'กำลังบันทึก…':s==='err'?'ยังไม่ได้บันทึก':'✓ บันทึกแล้ว')+'</span>'}
@@ -460,7 +465,44 @@ function btns(l,forDate,amount,mark){
   var f="mark('"+l.id+"','"+forDate+"',"+amount+",";
   return '<div class="bt"><button class="c'+(mark==='c'?' on':'')+'" onclick="'+f+'\'c\')">'+(mark==='c'?'✓ ':'')+'เงินสด</button><button class="t'+(mark==='t'?' on':'')+'" onclick="'+f+'\'t\')">'+(mark==='t'?'✓ ':'')+'โอน</button><button class="x'+(mark==='x'?' on':'')+'" onclick="'+f+'\'x\')">ไม่จ่าย</button></div>';
 }
+/* ---- tools moved here from Yedidim's copy of the book (so there is one book screen, not two) ----
+   one person with several loans: matched by ID number, else by name */
+function idOfA(l){return String(l.idno||'').replace(/\D/g,'')}
+function gkeyA(l){return idOfA(l)||('n:'+String(l.name||'').trim().toLowerCase())}
+function multiC(){var c={};B.loans.forEach(function(l){if(loanLive(l)){var k=gkeyA(l);c[k]=(c[k]||0)+1}});return c}
+function manyB(l,M){var n=M[gkeyA(l)]||0;return n>1?' <span class="many">มี '+n+' เงินกู้</span>':''}
+/* any past day: who had to pay, what was ticked, and when it was ticked (late ticks show) */
+var DAYSEL=null;
+function dayPick(k){DAYSEL=k===0?null:addD(DAYSEL||TODAY,k);if(DAYSEL&&DAYSEL>=TODAY)DAYSEL=null;render();window.scrollTo(0,0)}
+function dayNav(){var isT=!DAYSEL;return '<div class="dnav"><button onclick="dayPick(-1)">‹ วันก่อน</button>'+(isT?'':'<button onclick="dayPick(0)">วันนี้</button>')+'<button onclick="dayPick(1)" '+(isT?'disabled':'')+'>วันถัดไป ›</button></div>'}
+function dueOn(dd){var rows=[];
+  B.loans.forEach(function(l){if(l.start>=dd)return;if(l.closed&&l.closed<dd)return;var due=0;
+    if(l.type==='d'){if(dDays(l).indexOf(dd)<0)return;due=dInst(l)}else{var x=mDues(l,dd).filter(function(q){return q.date===dd})[0];if(!x)return;due=x.amount}
+    var m=null,a=0,on=null;paysOf(B,l).forEach(function(p){if(p.for!==dd)return;if(p.m==='x'){if(!m)m='x'}else{m=p.m;a+=+p.amount||0}if(!on||p.date>on)on=p.date});
+    rows.push({l:l,due:due,m:m,a:a,on:on})});
+  return rows}
+function vDay(dd){
+  var rows=dueOn(dd),M=multiC(),expect=0,got=0,cash=0,tr=0,mk=0,lt=0;
+  rows.forEach(function(r){expect+=r.due;got+=r.a;if(r.m==='c')cash+=r.a;if(r.m==='t')tr+=r.a;if(r.m){mk++;if(r.on>dd)lt++}});
+  var h='<div class="top"><div><div class="k">วันที่ผ่านมา</div><h1>'+wd(new Date(dd+'T12:00:00').getDay())+' '+thDY(dd)+'</h1></div>'+syncTag()+'</div>'+dayNav();
+  if(!rows.length)return h+'<div class="empty">วันนั้นไม่มีใครต้องจ่าย</div>';
+  var pc=expect?Math.min(100,Math.round(got/expect*100)):0;
+  h+='<div class="hero"><span>รับสำหรับวันนั้น</span><b>'+money(got)+'</b><div class="bar"><i style="width:'+pc+'%"></i></div><small>จาก '+money(expect)+' · ติ๊กแล้ว '+mk+' จาก '+rows.length+' คน'+(lt?' · ติ๊กช้า '+lt:'')+'</small></div>';
+  h+='<div class="pm"><div>เงินสด<b>'+money(cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(tr)+'</b></div></div>';
+  var o={x:1,c:2,t:2};rows.sort(function(a,b){return ((o[a.m]||0)-(o[b.m]||0))||(a.l.name<b.l.name?-1:1)});
+  rows.forEach(function(r){var l=r.l;
+    h+='<div class="it'+(r.m&&r.m!=='x'?' done':'')+'"><div class="h"><b><button onclick="go(\'card\',\''+l.id+'\')">'+esc(l.name)+'</button>'+manyB(l,M)+'</b><span class="tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?'รายวัน':'รายเดือน')+'</span><span class="amt">'+money(r.due)+'</span></div>'+
+      (r.on?'<div class="sub'+(r.on>dd?' late':'')+'">ติ๊กเมื่อ '+thD(r.on)+(r.on>dd?' · ช้า':'')+'</div>':'')+btns(l,dd,Math.round(r.due*100)/100,r.m)+'</div>'});
+  return h;
+}
+/* how regularly the book is updated in a month: each day with dues, ticked that day / later / never */
+function rhythm(ym){var r={ok:0,late:0,no:0},d=ym+'-01',y=addD(TODAY,-1),end=mkDate(+ym.slice(0,4),+ym.slice(5,7)-1,31);if(end>y)end=y;
+  while(d<=end){var rows=dueOn(d);if(rows.length){var all=rows.every(function(q){return q.m}),any=rows.some(function(q){return q.m}),onT=rows.every(function(q){return q.m&&q.on<=d});
+    if(all&&onT)r.ok++;else if(any)r.late++;else r.no++}d=addD(d,1)}
+  return r}
+function ydDx(lid){try{if(window.parent!==window&&window.parent.agDx)window.parent.agDx(VIEW.id,lid)}catch(e){}}
 function vToday(){
+  if(DAYSEL)return vDay(DAYSEL);
   var due=[],done=[],late=[],ended=[],expect=0,got=0,cash=0,tr=0,marked=0,cnt=0;
   B.loans.filter(loanLive).forEach(function(l){var s=stat(B,l);
     if(l.type==='d'&&s.ended){ended.push(s);return}
@@ -468,7 +510,7 @@ function vToday(){
     else if(s.arrears>0.5)late.push(s);
   });
   B.pays.forEach(function(p){if(p.date===TODAY&&p.m!=='x'){got+=+p.amount||0;if(p.m==='c')cash+=+p.amount||0;else tr+=+p.amount||0}});
-  var d=new Date(),h='<div class="top"><div><div class="k">อัปเดตประจำวัน</div><h1>วันนี้ '+wd(d.getDay())+' '+thD(TODAY)+'</h1></div>'+syncTag()+'</div>';
+  var d=new Date(),h='<div class="top"><div><div class="k">อัปเดตประจำวัน</div><h1>วันนี้ '+wd(d.getDay())+' '+thD(TODAY)+'</h1></div>'+syncTag()+'</div>'+(B.loans.length?dayNav():'');
   if(!B.loans.length)return h+'<div class="empty">ยังไม่มีลูกหนี้<br>กด <b>＋ เงินกู้ใหม่</b> ด้านล่างเพื่อเริ่ม</div>';
   var pc=expect?Math.min(100,Math.round(got/expect*100)):0;
   h+='<div class="hero"><span>รับแล้ววันนี้</span><b>'+money(got)+'</b><div class="bar"><i style="width:'+pc+'%"></i></div><small>จากที่ต้องได้วันนี้ '+money(expect)+' · ติ๊กแล้ว '+marked+' จาก '+cnt+' คน</small></div>';
@@ -541,35 +583,36 @@ function vList(){
   if(!rows.length)return h+'<div class="empty">ไม่มีรายการ</div>';
   if(LIST_V==='table'){
     var red=function(v){return '<td class="n" style="'+(v>0.5?'color:var(--red);font-weight:700':'')+'">'+money(v)+'</td>'};
-    var tr=function(l){return '<tr onclick="go(\'card\',\''+l.id+'\')" style="cursor:pointer"><td class="nm"><b>'+esc(l.name)+'</b></td>'};
+    var MM=multiC(),tr=function(l){return '<tr onclick="go(\'card\',\''+l.id+'\')" style="cursor:pointer"><td class="nm"><b>'+esc(l.name)+'</b>'+manyB(l,MM)+'</td><td class="n" dir="ltr">'+(l.idno?fmtId(l.idno):'—')+'</td>'};
     var sumTr=function(cells){return '<tr class="tot">'+cells+'</tr>'};
     // daily: whole loan repaid in 24 days
     var D=rows.filter(function(s){return s.l.type==='d'}),M=rows.filter(function(s){return s.l.type==='m'});
     h+='<h2 style="margin-top:4px">จ่ายรายวัน ('+D.length+')</h2>';
     if(D.length){var a={p:0,i:0,pd:0,rm:0,ar:0};D.forEach(function(s){a.p+=+s.l.principal||0;a.i+=loanLive(s.l)&&!s.ended?s.inst:0;a.pd+=s.paid;a.rm+=s.remaining;a.ar+=s.arrears});
-      h+='<div class="tbw"><table class="tb st"><tr><th>ชื่อ</th><th>ค้าง</th><th>วันในรอบ</th><th>วันละ</th><th>จ่ายแล้ว</th><th>คงเหลือ</th><th>เงินต้น</th><th>ครบรอบ</th></tr>'+
-        sumTr('<td>รวม</td>'+red(a.ar)+'<td></td><td class="n">'+money(a.i)+'</td><td class="n">'+money(a.pd)+'</td><td class="n">'+money(a.rm)+'</td><td class="n">'+money(a.p)+'</td><td></td>');
+      h+='<div class="tbw"><table class="tb st"><tr><th>ชื่อ</th><th>เลขบัตร</th><th>ค้าง</th><th>วันในรอบ</th><th>วันละ</th><th>จ่ายแล้ว</th><th>คงเหลือ</th><th>เงินต้น</th><th>ครบรอบ</th></tr>'+
+        sumTr('<td>รวม</td><td></td>'+red(a.ar)+'<td></td><td class="n">'+money(a.i)+'</td><td class="n">'+money(a.pd)+'</td><td class="n">'+money(a.rm)+'</td><td class="n">'+money(a.p)+'</td><td></td>');
       D.forEach(function(s){var l=s.l;h+=tr(l)+red(s.arrears)+'<td class="n">'+(!loanLive(l)?'ปิดแล้ว':s.ended?'ครบ '+ND(l)+' วัน':s.idx?s.idx+'/'+ND(l):'เริ่ม '+thD(s.days[0]))+'</td><td class="n">'+money(s.inst)+'</td><td class="n">'+money(s.paid)+'</td><td class="n">'+money(s.remaining)+'</td><td class="n">'+money(l.principal)+'</td><td class="n">'+thD(s.last)+'</td></tr>'});
       h+='</table></div>'}
     else h+='<div class="empty" style="margin-bottom:14px">ไม่มีลูกหนี้แบบนี้</div>';
     // monthly: fee only
     h+='<h2 style="margin-top:14px">จ่ายรายเดือน ('+M.length+')</h2>';
     if(M.length){var b={p:0,f:0,pd:0,ar:0};M.forEach(function(s){b.p+=+s.l.principal||0;b.f+=loanLive(s.l)?s.fee:0;b.pd+=s.paid;b.ar+=s.arrears});
-      h+='<div class="tbw"><table class="tb st"><tr><th>ชื่อ</th><th>ค้าง</th><th>ต่อเดือน</th><th>ถัดไป</th><th>จ่ายแล้ว</th><th>เงินต้น</th><th>ค่าธรรมเนียม %</th><th>วันจ่าย</th></tr>'+
-        sumTr('<td>รวม</td>'+red(b.ar)+'<td class="n">'+money(b.f)+'</td><td></td><td class="n">'+money(b.pd)+'</td><td class="n">'+money(b.p)+'</td><td></td><td></td>');
+      h+='<div class="tbw"><table class="tb st"><tr><th>ชื่อ</th><th>เลขบัตร</th><th>ค้าง</th><th>ต่อเดือน</th><th>ถัดไป</th><th>จ่ายแล้ว</th><th>เงินต้น</th><th>ค่าธรรมเนียม %</th><th>วันจ่าย</th></tr>'+
+        sumTr('<td>รวม</td><td></td>'+red(b.ar)+'<td class="n">'+money(b.f)+'</td><td></td><td class="n">'+money(b.pd)+'</td><td class="n">'+money(b.p)+'</td><td></td><td></td>');
       M.forEach(function(s){var l=s.l,nd=s.nextDue;h+=tr(l)+red(s.arrears)+'<td class="n">'+money(s.fee)+'</td><td class="n">'+(!loanLive(l)?'ปิดแล้ว':s.next===TODAY?'วันนี้':s.next?thD(s.next):'')+'</td><td class="n">'+money(s.paid)+'</td><td class="n">'+money(l.principal)+'</td><td class="n">'+(+l.rate)+'%</td><td class="n">'+(nd?+nd.date.slice(8):+l.start.slice(8))+'</td></tr>'});
       h+='</table></div>'}
     else h+='<div class="empty">ไม่มีลูกหนี้แบบนี้</div>';
     h+='<div class="k">กดที่ชื่อเพื่อเปิด</div>';
     return h;
   }
+  var MC=multiC();
   rows.forEach(function(s){var l=s.l,k=kind(s),chip;
     if(!loanLive(l))chip='<span class="chip off">ปิดแล้ว</span>';
     else if(k==='late')chip='<span class="chip late">ค้าง '+money(s.arrears)+'</span>';
     else if(k==='end')chip='<span class="chip due">ครบ '+ND(l)+' วัน</span>';
     else if(l.type==='d')chip='<span class="chip'+(s.todayMark&&s.todayMark!=='x'?'':' due')+'">'+(s.idx?'วันที่ '+s.idx+'/'+ND(l):'เริ่ม '+thD(s.days[0]))+'</span>';
     else chip='<span class="chip'+(k==='due'?' due':'')+'">'+(s.next===TODAY?'วันนี้':s.next?thD(s.next):'')+'</span>';
-    h+='<button class="row" onclick="go(\'card\',\''+l.id+'\')"><div class="av">'+esc(letter(l.name))+'</div><div class="t"><b>'+esc(l.name)+'</b><span>'+(l.type==='d'?'รายวัน · วันละ '+money(dInst(l)):'รายเดือน · ทุกวันที่ '+(+((s.nextDue||{}).date||l.start).slice(8)))+' · เงินต้น '+money(l.principal)+'</span>'+idLine(l)+'</div>'+chip+'</button>'});
+    h+='<button class="row" onclick="go(\'card\',\''+l.id+'\')"><div class="av">'+esc(letter(l.name))+'</div><div class="t"><b>'+esc(l.name)+manyB(l,MC)+'</b><span>'+(l.type==='d'?'รายวัน · วันละ '+money(dInst(l)):'รายเดือน · ทุกวันที่ '+(+((s.nextDue||{}).date||l.start).slice(8)))+' · เงินต้น '+money(l.principal)+'</span>'+idLine(l)+'</div>'+chip+'</button>'});
   return h;
 }
 
@@ -580,6 +623,8 @@ function vCard(id){
   var l=loan(id);if(!l){route={v:'list'};return vList()}
   var s=stat(B,l),h='<button class="bk" onclick="go(\'list\')">กลับ</button><div class="top"><h1>'+esc(l.name)+'</h1>'+syncTag()+'</div>';
   h+='<div class="k" style="margin:-8px 0 10px">เลขบัตรประชาชน '+(l.idno?'<b dir="ltr" style="unicode-bidi:isolate">'+fmtId(l.idno)+'</b>':'— <button class="back" onclick="openLoan(\''+l.id+'\')">ใส่เลขบัตร</button>')+'</div>';
+  var sib=B.loans.filter(function(x){return x.id!==l.id&&loanLive(x)&&gkeyA(x)===gkeyA(l)});
+  if(sib.length)h+='<div class="k" style="margin:-4px 0 10px;color:var(--red)">มีเงินกู้อื่นด้วย: '+sib.map(function(x){return '<button class="back" onclick="go(\'card\',\''+x.id+'\')">'+esc(x.name)+' '+money(x.principal)+'</button>'}).join(' ')+'</div>';
   if(!loanLive(l))h+='<div class="okb" style="background:#EEF1EF;color:var(--mu)">ปิดแล้ว '+thDY(l.closed)+'</div>';
   if(s.arrears>0.5)h+='<div class="debt">ค้างรวม '+money(s.arrears)+(l.type==='d'?' (ขาด '+s.miss+' วัน)':' ('+s.miss+' งวด)')+'</div>';
   else if(loanLive(l))h+='<div class="okb">✓ ไม่มียอดค้าง</div>';
@@ -606,6 +651,7 @@ function vCard(id){
     else h+='<button class="btn sec2" onclick="openShift(\''+l.id+'\')">เปลี่ยนวันจ่ายของเดือน</button>';
   }
   h+='<button class="btn sec2" onclick="openLoan(\''+l.id+'\')">แก้ไขรายละเอียด</button>';
+  if(FROM_YD&&VIEW&&!VIEW.demo)h+='<button class="btn sec2" onclick="ydDx(\''+l.id+'\')">📊 ตรวจธุรกิจของลูกหนี้</button>';
   if(loanLive(l))h+='<button class="btn ghost" onclick="closeLoan(\''+l.id+'\')">ปิดเงินกู้นี้ (คืนครบแล้ว)</button>';
   else h+='<button class="btn ghost" onclick="reopen(\''+l.id+'\')">เปิดเงินกู้นี้อีกครั้ง</button>';
   h+='<button class="btn dang" onclick="delLoan(\''+l.id+'\')">ลบ (บันทึกผิด)</button>';
@@ -618,6 +664,8 @@ function vSum(){
   var h='<div class="top"><div class="k">สรุป</div>'+syncTag()+'</div><div class="mnav"><button onclick="SUM_M=\''+nextM+'\';render()" '+(cur?'disabled style="opacity:.3"':'')+' aria-label="เดือนถัดไป">‹</button><h1 style="margin:0">'+thMon(SUM_M)+(cur?' (ถึงวันนี้)':'')+'</h1><button onclick="SUM_M=\''+prevM+'\';render()" aria-label="เดือนก่อน">›</button></div>';
   h+='<div class="hero"><span>รับแล้ว'+(cur?'เดือนนี้':'ในเดือน')+'</span><b>'+money(t.got)+'</b><div class="bar"><i style="width:'+pc+'%"></i></div><small>จากที่ควรได้'+(cur?'ถึงวันนี้':'ทั้งเดือน')+' '+money(t.expect)+'</small></div>';
   h+='<div class="pm"><div>เงินสด<b>'+money(t.cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(t.tr)+'</b></div></div>';
+  var rh=rhythm(SUM_M);
+  h+='<div class="card"><h2>จังหวะการอัปเดต</h2><div class="rhy"><span class="ok"><b>'+rh.ok+'</b>วันตรงเวลา</span><span class="lt"><b>'+rh.late+'</b>ช้าหรือไม่ครบ</span><span class="no"><b>'+rh.no+'</b>ไม่ได้อัปเดต</span></div><div class="k">ตรงเวลา = ติ๊กครบทุกคนในวันนั้น</div></div>';
   h+=cycTable(B,false);
   h+='<div class="card"><h2>ยอดค้างตอนนี้ '+money(b.arrears)+'</h2>'+(b.late.length?b.late.map(function(s){return '<div class="rowx l" onclick="go(\'card\',\''+s.l.id+'\')" style="cursor:pointer"><b>'+esc(s.l.name)+'</b><span>'+(s.l.type==='d'?'ขาด '+s.miss+' วัน':'รายเดือน '+s.miss+' งวด')+' · '+money(s.arrears)+'</span></div>'}).join(''):'<div class="k">ไม่มีใครค้าง 👍</div>')+'</div>';
   h+='<div class="card"><div class="g2"><div><span>เงินต้นที่ปล่อยอยู่</span><b>'+money(b.out)+'</b></div><div><span>ลูกหนี้</span><b>'+b.n+' คน</b></div>'+
@@ -864,7 +912,7 @@ async function push(){
   if($('shade').hidden)render();
 }
 /* opened from Yedidim (manager): ?a=<agent id>&from=yd → straight to that agent's book, using Yedidim's login (read only) */
-var WANT_SEL=null,FROM_YD=false,YD_P=null;
+var WANT_SEL=null,FROM_YD=false,YD_P=null,EMB=false; /* EMB: shown inside Yedidim's agent page (no top bar there) */
 function ydCard(){try{var w=window.parent;if(w!==window&&w.go&&YD_P){w.agFrameClose();w.go('p',YD_P);return}}catch(e){}ydBack()}
 async function ydSession(){
   try{var pc=window.parent!==window&&window.parent.cloud;if(pc&&pc.sb){var r=await pc.sb.auth.getSession();if(r&&r.data&&r.data.session)return r.data.session}}catch(e){}
@@ -873,7 +921,7 @@ function ydFail(msg){document.body.className='he';$('nav').hidden=true;$('app').
 function ydToken(){try{var s=JSON.parse(localStorage.getItem('yd2.auth')||'null');if(s&&s.access_token&&s.user&&(+s.expires_at||0)*1000>Date.now()+60000)return s}catch(e){}return null}
 function start(){
   document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
-  var P=new URLSearchParams(location.search);WANT_SEL=P.get('a');FROM_YD=P.get('from')==='yd';YD_P=P.get('p');
+  var P=new URLSearchParams(location.search);WANT_SEL=P.get('a');FROM_YD=P.get('from')==='yd';YD_P=P.get('p');EMB=P.get('embed')==='inline';
   var q=P.get('c');if(q){lsSet('ag1.code',q)}
   if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
