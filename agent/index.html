@@ -216,7 +216,31 @@ h2{text-shadow:0 1px 0 #fff,0 2px 4px rgba(14,60,45,.12)}
   @keyframes hit{0%{transform:none}40%{transform:scale(1.03)}100%{transform:none}}
   .okb.party{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 }
-</style>
+.seg.popt .on{background:linear-gradient(180deg,#25996F,#0E5A43);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 0 #083D2D}.seg.popt button{border-radius:11px}
+/* tables as raised rows, not a grid */
+.tbw{background:transparent!important;box-shadow:none!important;overflow-x:auto}
+.tb{border-collapse:separate!important;border-spacing:0 7px;background:transparent!important;box-shadow:none!important}
+.tb th{background:linear-gradient(180deg,#2A8A68 0%,#0E5A43 100%)!important;color:#fff!important;text-shadow:0 1px 1px rgba(0,0,0,.3)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 #083D2D!important;padding:9px 8px!important;font-size:12px}
+.tb th:first-child{border-start-start-radius:14px;border-end-start-radius:14px}.tb th:last-child{border-start-end-radius:14px;border-end-end-radius:14px}
+.tb td{background:linear-gradient(180deg,#FFFFFF 0%,#F2F7F4 100%)!important;box-shadow:inset 0 1px 0 #fff,0 3px 0 #D3DED7!important;padding:10px 8px!important;vertical-align:middle!important}
+.tb td:first-child{border-start-start-radius:14px;border-end-start-radius:14px}.tb td:last-child{border-start-end-radius:14px;border-end-end-radius:14px}
+.tb tr.tot td,.tb.st tr.tot td:first-child{background:linear-gradient(180deg,#25996F 0%,#0E5A43 100%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 0 #083D2D!important}
+.tb.st td:first-child{box-shadow:inset 0 1px 0 #fff,0 3px 0 #D3DED7,6px 0 10px -6px rgba(14,60,45,.3)!important}
+.tb td[style*="red"]{color:#B3261E!important}
+.bt3{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:start;background:linear-gradient(180deg,#FFFFFF 0%,#F2F7F4 100%);border:0;border-radius:18px;padding:10px 12px;margin-bottom:9px;box-shadow:inset 0 1px 0 #fff,0 4px 0 #D3DED7,0 12px 18px -12px rgba(14,60,45,.4);cursor:pointer}
+.bt3:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff,0 1px 0 #D3DED7}
+.bt3.late{background:linear-gradient(180deg,#FFFFFF 0%,#FFF1EE 100%);box-shadow:inset 0 1px 0 #fff,0 4px 0 #F0C4BD,0 12px 18px -12px rgba(179,38,30,.35)}
+.b3n{display:flex;align-items:center;gap:9px;min-width:0}.b3n b{font-size:16px}.b3n small{display:block;color:var(--mu);font-size:12px}
+.b3a{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;background:radial-gradient(120% 120% at 30% 20%,#3DBA8C,#0E5A43);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 0 #083D2D}
+.b3a.m{background:radial-gradient(120% 120% at 30% 20%,#6FA0E0,#2F5E8C);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 0 #1E4466}
+.b3v{display:flex;gap:5px;flex:none}.b3v .c{min-width:62px;text-align:center;border-radius:12px;padding:4px 6px;font-weight:800;font-size:13.5px;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 0 rgba(0,0,0,.08)}
+.b3v small{display:block;font-size:10.5px;font-weight:600;opacity:.75}
+.b3v .p{background:#EEF2F0;color:#24332C}.b3v .f{background:#E6F6EC;color:#155C34}.b3v .ok{background:#E6F6EC;color:#1F7A4C}
+.b3v .d{background:linear-gradient(180deg,#E0503F,#B3261E);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 0 #7E1A14}
+.b3tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px;padding:12px;border-radius:18px;color:#fff;background:radial-gradient(120% 90% at 85% 0%,#1C8A66 0%,#0E5A43 60%,#0A4433 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 5px 0 #083D2D,0 16px 24px -14px rgba(14,60,45,.6)}
+.b3tot small{display:block;font-size:12px;opacity:.85}.b3tot b{font-size:19px;text-shadow:0 2px 0 rgba(0,0,0,.2);white-space:nowrap}.b3tot .d b{color:#FFD877}
+.b3res{background:linear-gradient(180deg,#FFFDF6,#FFF3D6);border-radius:14px;padding:9px 12px;margin-bottom:10px;font-size:14px;color:#7A5000;box-shadow:inset 0 1px 0 #fff,0 3px 0 #E9C46A}
+@media(max-width:380px){.b3v .c{min-width:54px;font-size:12.5px}.b3n b{font-size:15px}}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -261,7 +285,8 @@ function paysOf(B,l){return (B.pays||[]).filter(function(p){return p.loan===l.id
 function paidSum(ps){var s=0;ps.forEach(function(p){if(p.m!=='x'&&p.k!=='p')s+=+p.amount||0});return s} /* k:'p' = the principal itself came back (loan closed), not a fee */
 /* money kept for a new borrower: loans that ended with "keep for a new borrower", less new loans that took from it */
 function reservedOf(B){var s=0;(B.loans||[]).forEach(function(l){if(l.closed&&l.end==='res')s+=+l.principal||0;if(l.src==='res')s-=+l.srcAmt||+l.principal||0});return Math.max(0,s)}
-function isNewL(l){return l.created&&diff(l.created,TODAY)<=14}
+function bookStart(){var m=null;B.loans.forEach(function(x){if(x.created&&(!m||x.created<m))m=x.created});return m}
+function isNewL(l){var s=bookStart();return !!(l.created&&s&&l.created>addD(s,3)&&diff(l.created,TODAY)<=14)}
 function ND(l){return +l.days>0?+l.days:24}function dDays(l){var a=[];for(var i=1;i<=ND(l);i++)a.push(addD(l.start,i));return a}
 function dInst(l){return (+l.principal||0)*(1+(+l.rate||0)/100)/ND(l)}
 function mFee(l){return (+l.principal||0)*(+l.rate||0)/100}
@@ -732,15 +757,14 @@ function vSum(){
 
 /* every live borrower in one table: principal, fee (daily = for the round, monthly = a month), what is missing */
 function borTable(){var L=B.loans.filter(loanLive).map(function(l){return stat(B,l)});if(!L.length)return '';
-  L.sort(function(a,b){return (a.l.type<b.l.type?-1:a.l.type>b.l.type?1:0)||(a.l.name<b.l.name?-1:1)});
+  L.sort(function(a,b){return (b.arrears-a.arrears)||(a.l.type<b.l.type?-1:a.l.type>b.l.type?1:0)||(a.l.name<b.l.name?-1:1)});
   var fee=function(s){return s.l.type==='d'?(+s.l.principal||0)*(+s.l.rate||0)/100:s.fee},t={p:0,f:0,a:0};
-  var rows=L.map(function(s){var l=s.l;t.p+=+l.principal||0;t.f+=fee(s);t.a+=s.arrears;
-    return '<tr onclick="go(\'card\',\''+l.id+'\')" style="cursor:pointer"><td class="nm"><b>'+esc(l.name)+'</b>'+(isNewL(l)?'<span class="newb">🆕 ใหม่</span>':'')+'<br><small style="color:var(--mu)">'+(l.type==='d'?'รายวัน · ต่อรอบ':'รายเดือน · ต่อเดือน')+'</small></td><td class="n">'+money(l.principal)+'</td><td class="n">'+money(fee(s))+'</td><td class="n" style="'+(s.arrears>0.5?'color:var(--red);font-weight:700':'')+'">'+(s.arrears>0.5?money(s.arrears):'✓')+'</td></tr>'}).join('');
+  var rows=L.map(function(s){var l=s.l,late=s.arrears>0.5;t.p+=+l.principal||0;t.f+=fee(s);t.a+=s.arrears;
+    return '<button class="bt3'+(late?' late':'')+'" onclick="go(\'card\',\''+l.id+'\')"><span class="b3n"><i class="b3a'+(l.type==='m'?' m':'')+'">'+esc(letter(l.name))+'</i><span><b>'+esc(l.name)+'</b>'+(isNewL(l)?'<span class="newb">🆕 ใหม่</span>':'')+'<small>'+(l.type==='d'?'รายวัน · ต่อรอบ':'รายเดือน · ต่อเดือน')+'</small></span></span>'+
+      '<span class="b3v"><span class="c p"><small>เงินต้น</small>'+money(l.principal)+'</span><span class="c f"><small>ค่าธรรมเนียม</small>'+money(fee(s))+'</span><span class="c '+(late?'d':'ok')+'"><small>ค้าง</small>'+(late?money(s.arrears):'✓')+'</span></span></button>'}).join('');
   var rs=reservedOf(B);
-  return '<h2 style="margin-top:6px">ลูกหนี้ทุกคน ('+L.length+')</h2><div class="tbw"><table class="tb st"><tr><th>ลูกหนี้</th><th>เงินต้น</th><th>ค่าธรรมเนียม</th><th>ค้าง</th></tr>'+rows+
-    '<tr class="tot"><td>รวม</td><td class="n">'+money(t.p)+'</td><td class="n">'+money(t.f)+'</td><td class="n">'+money(t.a)+'</td></tr>'+
-    (rs>0.5?'<tr><td>เก็บไว้ให้ลูกหนี้ใหม่</td><td class="n">'+money(rs)+'</td><td></td><td></td></tr>':'')+'</table></div><div class="k" style="margin:-4px 0 14px">กดที่ชื่อเพื่อเปิด</div>'}
-/* current cycle: principal, fee expected / collected, agent's share expected / collected.
+  return '<h2 style="margin-top:6px">ลูกหนี้ทุกคน ('+L.length+')</h2><div class="b3tot"><div><small>เงินต้น</small><b>'+money(t.p)+'</b></div><div><small>ค่าธรรมเนียม</small><b>'+money(t.f)+'</b></div><div class="'+(t.a>0.5?'d':'')+'"><small>ค้าง</small><b>'+money(t.a)+'</b></div></div>'+
+    (rs>0.5?'<div class="b3res">เก็บไว้ให้ลูกหนี้ใหม่ <b>'+money(rs)+'</b></div>':'')+rows+'<div class="k" style="margin:2px 0 14px">กดที่ชื่อเพื่อเปิด</div>'}/* current cycle: principal, fee expected / collected, agent's share expected / collected.
    daily = this 24-day round; monthly = the coming (or today's) due. Unpaid money lowers the share in proportion. */
 function cycNums(B){
   var z=function(){return {p:0,fe:0,fc:0,ms:0}},t={d:z(),m:z()};
