@@ -374,7 +374,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function cacheKey(){return 'ag1.book.'+(cloud.agent?cloud.agent.id:'x')}
 /* manager "view as agent": the agent's own screens, read only. Any edit is undone with a note. */
 var VIEW=null;
-function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if(!a)return;VIEW=a;
+function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if(!a)return;VIEW=a;if(PREVQ)a.prev=true;
   B=JSON.parse(JSON.stringify(ADM.books[id]||{rev:0,loans:[],pays:[]}));B.loans=B.loans||[];B.pays=B.pays||[];
   LANG=lsGet('ag1.lang')||'he';document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
   try{if(window.parent!==window&&window.parent.agLang)window.parent.agLang(LANG)}catch(e){}
@@ -401,7 +401,8 @@ var toastT;function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;cle
 function openSheet(h){$('sheet').innerHTML='<div class="grab"></div>'+h;$('shade').hidden=false}
 function closeSheet(){$('shade').hidden=true;$('sheet').innerHTML=''}
 /* screens an agent may open in her own book (Eldad decides per agent). Eldad himself always sees everything. */
-var PREV_CODE=null; /* the manager opened an agent's invite link: show that book exactly as the agent sees it */
+var PREV_CODE=null,PREVQ=false; /* PREVQ: ?prev=1 from Yedidim's login: the book exactly as the agent sees it */
+ /* the manager opened an agent's invite link: show that book exactly as the agent sees it */
 var LIMIT={'93d01421-df50-432b-bf83-9a1eba857777':['today','new']}; /* Ross: daily update + new loan only (11.12) */
 function only(){if(VIEW)return VIEW.prev?LIMIT[VIEW.id]||null:null;return !cloud.admin&&cloud.agent?LIMIT[cloud.agent.id]||null:null}
 function go(v,id){var o=only();if(o&&(v==='list'||v==='sum')&&o.indexOf(v)<0)v='today';route={v:v,id:id};closeSheet();render();window.scrollTo(0,0)}
@@ -1039,7 +1040,7 @@ function ydToken(){try{var s=JSON.parse(localStorage.getItem('yd2.auth')||'null'
 function start(){
   try{if(localStorage.getItem('yd2.wide')==='1'&&window.parent!==window)document.documentElement.classList.add('wide')}catch(e){}
   document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
-  var P=new URLSearchParams(location.search);WANT_SEL=P.get('a');FROM_YD=P.get('from')==='yd';YD_P=P.get('p');EMB=P.get('embed')==='inline';HUB=P.get('hub')==='1';HUBV=P.get('v');
+  var P=new URLSearchParams(location.search);WANT_SEL=P.get('a');FROM_YD=P.get('from')==='yd';YD_P=P.get('p');EMB=P.get('embed')==='inline';HUB=P.get('hub')==='1';HUBV=P.get('v');PREVQ=P.get('prev')==='1';
   var q=P.get('c');if(q){lsSet('ag1.code',q)}
   if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
