@@ -2093,7 +2093,8 @@ function agMoney(pid){var p=person(pid),bk=p&&p.ag&&AGB[p.ag];if(!bk||!bk.B)retu
   return {given:given,out:out,res:res,idle:Math.max(0,given-out-res)}}
 /* "what changed" since Eldad last looked: a daily borrower finished 30 days (or a round), a loan closed, a new loan.
    Money that came back can be marked as taken by Eldad (it goes into his payments: principal + fee) or as moved to a new loan. */
-function agEvents(pid){var p=person(pid),bk=p&&p.ag&&AGB[p.ag];if(!bk||!bk.B)return [];var B=bk.B,T0=AGE.TODAY,from=AGE.addD(T0,-21),seen=p.seen||{},ev=[];
+function agEvents(pid){var p=person(pid),bk=p&&p.ag&&AGB[p.ag];if(!bk||!bk.B)return [];var B=bk.B,T0=AGE.TODAY,from=AGE.addD(T0,-21),seen=p.seen||{},ev=[],bs=null;if(from<'2026-12-11')from='2026-12-11'; /* nothing from before this screen existed */
+  (B.loans||[]).forEach(function(l){if(l.created&&(!bs||l.created<bs))bs=l.created});
   (B.loans||[]).forEach(function(l){
     if(l.type==='d'){var n=AGE.ND(l),step=Math.min(30,n),r=+l.rate||0;
       for(var k=step;k<=n;k=(k+step>n&&k<n)?n:k+step){var dt=AGE.addD(l.start,k),key=l.id+':'+(l.cycle||1)+':'+k;
@@ -2101,7 +2102,7 @@ function agEvents(pid){var p=person(pid),bk=p&&p.ag&&AGB[p.ag];if(!bk||!bk.B)ret
           var pr=Math.round(got*100/(100+r));ev.push({key:key,l:l,kind:'mile',days:k,got:got,pr:pr,fee:Math.round(got-pr),ask:got>0.5&&(n>30||l.end==='eldad')})}
         if(k===n)break}}
     if(l.closed&&l.closed>=from&&!seen['c:'+l.id])ev.push({key:'c:'+l.id,l:l,kind:'closed',pr:+l.principal||0,fee:0,got:+l.principal||0,ask:l.end==='eldad'});
-    if(l.created&&l.created>=from&&!seen['n:'+l.id])ev.push({key:'n:'+l.id,l:l,kind:'new'})});
+    if(l.created&&l.created>=from&&bs&&l.created>AGE.addD(bs,3)&&!seen['n:'+l.id])ev.push({key:'n:'+l.id,l:l,kind:'new'})});
   return ev}
 function agSrcTxt(l){return l.src==='res'?'מהכסף השמור':l.src==='idle'?'מכסף לא מנוצל (לווה שסיים)':'כסף חדש מאלדד'}
 function agEndTxt(l){return l.end==='eldad'?'חוזרת לאלדד':l.end==='res'?'נשמרת ללווה חדש':'עוברת ל"לא מנוצל"'}
