@@ -1746,7 +1746,7 @@ var AGE=(function(){
       r.arrears=Math.max(0,past-paid);r.miss=miss;r.remaining=Math.max(0,total-paid);
       r.idx=days.indexOf(TODAY)+1;r.ended=TODAY>r.last;r.dueToday=r.idx?inst:0;
       r.todayMark=null;ps.forEach(function(p){if(p.for===TODAY)r.todayMark=p.m});
-      r.principalOut=l.closed?0:r.remaining*100/(100+(+l.rate||0));
+      r.principalOut=l.closed?0:+l.principal||0; /* daily: the principal rolls into the next round, so it stays out whole until the loan is closed */
       r.next=r.ended?null:(r.idx?TODAY:days.filter(function(d){return d>TODAY})[0]);
     }else{
       var dl=mDues(l,addD(TODAY,70)),pastSum=0,todayDue=null,next=null;
