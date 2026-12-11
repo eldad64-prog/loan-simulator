@@ -465,7 +465,11 @@ h1{text-shadow:0 1px 0 #fff,0 3px 6px rgba(40,34,110,.15)}
 .k-lsum{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;background:rgba(59,50,168,.09);border-radius:12px;padding:8px 10px;margin-top:6px}
 .k-lsum span{font-weight:700;color:var(--jade)}.k-lsum b{font-family:var(--display);font-weight:400;font-size:21px;color:var(--jade)}.k-lsum small{color:var(--muted);font-size:13.5px}
 .k-larr{background:var(--red-soft);color:var(--red);border-radius:12px;padding:8px 10px;margin-top:6px;font-weight:700}
-.agf{position:fixed;inset:0;z-index:45;background:#ECEBF5}.agf iframe{width:100%;height:100%;border:0;display:block}
+.agf{position:fixed;inset:0;z-index:45;background:#ECEBF5}
+#agbook{max-width:560px;margin:0 auto}#agbook iframe{display:block;width:100%;height:100vh;height:100dvh;border:0;background:#F4F7F5}
+body.inbook .tabs{display:none}body.inbook .wrap{padding-bottom:0}
+.k-gear{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin:0 0 12px;padding:10px 16px;border-radius:16px;background:#fff;border:1.5px solid #E9C46A;font-weight:700;font-size:15px;color:#7A5000;text-align:start;box-shadow:0 3px 0 #E9C46A}
+.k-gear span{font-size:20px}.k-gear.on{background:#3B32A8;color:#fff;border-color:#3B32A8;box-shadow:0 3px 0 #241D78}.agf iframe{width:100%;height:100%;border:0;display:block}
 .k-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:linear-gradient(180deg,#E5E4F0,#F3F3F9);border-radius:18px;padding:5px;margin-bottom:14px;box-shadow:inset 0 2px 5px rgba(40,34,110,.16);position:sticky;top:6px;z-index:4}
 .k-tabs button{min-height:44px;border-radius:14px;font-weight:700;font-size:14px;color:var(--muted);text-align:center;padding:6px 2px;line-height:1.15}
 .k-tabs button.on{background:linear-gradient(180deg,#fff,#F2F6F4);color:var(--pt-ink,var(--jade));box-shadow:0 3px 0 var(--pt-line,#CDCCDD),0 6px 10px -6px rgba(0,0,0,.3)}
@@ -568,6 +572,7 @@ h1{text-shadow:0 1px 0 #fff,0 3px 6px rgba(40,34,110,.15)}
 <div class="wrap">
   <main id="view"></main>
 </div>
+<div id="agbook" hidden></div>
 
 <nav class="tabs" id="tabs" aria-label="ניווט ראשי">
   <button data-t="home" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg>סוכנים</button>
@@ -679,6 +684,7 @@ window.addEventListener('popstate',function(){var from=DEPTH[route.v]||0;readHas
 
 function render(){
   NOW=mk();
+  if(route.v!=='p')agMount(null);
   document.querySelectorAll('.tabs [data-t]').forEach(function(b){var on=b.dataset.t===route.v||(route.v==='p'&&b.dataset.t==='home')||(route.v==='lead'&&b.dataset.t==='leads');b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(route.v==='p'&&person(route.id))return renderBook(route.id);
   if(route.v==='dx'&&(D.dx||[]).some(function(x){return x.id===route.id}))return renderDx(route.id);
@@ -2059,33 +2065,36 @@ function agFrameClose(){var f=$('agf');if(f){f.hidden=true;f.innerHTML=''}docume
 function agBookChanged(id){if(!/^demo-/.test(id))delete AGB[id]}
 /* the demo book (?demo=bom) handed to the agent app, which cannot load it from the cloud */
 function agDemoBook(id){var a=AGB[id];return a&&a.demo?{agent:a.agent,B:JSON.parse(JSON.stringify(a.B))}:null}
+/* The agent page (since 11.12): on top what Eldad gave the agent (the yellow card), then straight the agent's own book,
+   exactly as the agent sees it, editable by Eldad. Eldad's own settings and actions open from the yellow card.
+   The book lives in #agbook (outside #view), so re-rendering this page never reloads it. */
+function agMount(ag,pid){var box=$('agbook');if(!box)return;
+  if(!ag){box.hidden=true;document.body.classList.remove('inbook');return}
+  if(box.dataset.ag!==ag){box.dataset.ag=ag;box.innerHTML='<iframe title="ספר הסוכן" src="../agent/?a='+encodeURIComponent(ag)+'&from=yd&embed=inline&p='+encodeURIComponent(pid)+'&t='+Date.now()+'"></iframe>'}
+  box.hidden=false;document.body.classList.add('inbook')}
+/* the book switched language (the 🌐 button inside it): the yellow card follows */
+function agLang(l){BKL=l==='th'?'th':'he';var w=$('lockw');if(w&&BK.pid)w.innerHTML=lockCard(BK.pid)}
+/* business check for one borrower, opened from the borrower's card inside the book */
+function agDx(ag,lid){var p=D.people.find(function(x){return x.ag===ag});if(!p)return;BK.pid=p.id;dxBorrower(lid)}
+function kbPanel(open){BK.tab=open?'eldad':'book';render();window.scrollTo(0,0)}
 function renderBook(pid){
   var p=person(pid);
-  if(BK.pid!==pid)BK={pid:pid,tab:p.ag?'today':'eldad',v:p.ag?'today':'eldad',id:null,f:'all',lv:BK.lv||'cards',m:null,day:null};
-  var th=BKL==='th',bk=p.ag?AGB[p.ag]:null;
+  if(BK.pid!==pid)BK={pid:pid,tab:'book',v:'today',id:null,f:'all',lv:BK.lv||'cards',m:null,day:null};
+  var panel=BK.tab==='eldad'||!p.ag,bk=p.ag?AGB[p.ag]:null;
   if(p.ag&&!bk)kbLoad(p.ag);
-  var tabs=[['today',T('היום','วันนี้')],['list',T('לווים','ลูกหนี้')],['sum',T('סיכום','สรุป')],['eldad',T('מול אלדד','กับเอลดาด')],['agent','📱 '+T('מסך הסוכן','จอตัวแทน')]];
-  var h=(DRY?'<div class="dryb">'+(DEMO?'הדגמה: ספר מדומה לבום. שום שינוי לא נשמר':'מצב בדיקה: שום שינוי לא נשמר')+'</div>':'')+'<div class="kb" style="'+pTint(pid)+'" lang="'+(th?'th':'he')+'" dir="'+(th?'ltr':'rtl')+'">'+
-    '<div class="k-bar0"><button class="back" onclick="go(\'home\')">'+T('→ סוכנים','← ตัวแทน')+'</button>'+
-    '<div class="k-lang" role="group" aria-label="שפה / ภาษา"><button class="'+(th?'':'on')+'" aria-pressed="'+!th+'" onclick="kbLang(\'he\')">עברית</button><button class="'+(th?'on':'')+'" aria-pressed="'+th+'" onclick="kbLang(\'th\')">ไทย</button></div></div>'+
-    '<div class="k-who"><span class="agb-av" aria-hidden="true">'+esc(letter(p.name))+'</span><div><small>'+T('ספר הסוכן','สมุดของตัวแทน')+'</small><h1>'+esc(p.name)+'</h1></div>'+(th?'':syncBadge())+'</div>'+
-    lockCard(pid)+
-    '<div class="k-tabs" role="tablist">'+tabs.map(function(t){var on=BK.tab===t[0];return '<button role="tab" aria-selected="'+on+'" class="'+(on?'on':'')+'" onclick="'+(t[0]==='agent'?'agView(\''+pid+'\')':'kbTab(\''+t[0]+'\')')+'">'+t[1]+'</button>'}).join('')+'</div><div id="kbody">';
-  var body;
-  if(BK.tab==='eldad')body=th?eldadThai(pid):personPanel(pid);
-  else if(!p.ag)body='<div class="k-empty"><b>'+T('עוד לא משויך ספר לווים ל'+esc(p.name),'ยังไม่มีสมุดลูกหนี้')+'</b>'+(th?'':'<br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר</button>')+'</div>';
-  else if(!bk)body='<div class="k-empty">'+T('טוען את הספר…','กำลังโหลด…')+'</div>';
-  else if(bk.gone)body='<div class="k-empty">'+T('הספר שהיה משויך כבר לא קיים.','ไม่พบสมุด')+(th?'':'<br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר אחר</button>')+'</div>';
-  else if(bk.err&&!bk.B)body='<div class="k-empty">'+T('הספר לא נטען: ','โหลดไม่สำเร็จ: ')+esc(bk.err)+'<br><br><button class="btn sec2" onclick="delete AGB[\''+p.ag+'\'];render()">'+T('נסה שוב','ลองอีกครั้ง')+'</button></div>';
-  else{
-    body='';
-    if(!bk.agent.user_id)body+='<div class="k-warn">ตัวแทนยังไม่ได้เข้าใช้'+(th?'':' <button class="k-wa" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור</button>')+'</div>';
-    body+=AGE.view(bk.B);
-    body+='<div class="k-note">อัปเดตล่าสุด '+(bk.at?new Date(bk.at).toLocaleString(th?'th-TH':'he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'ไม่เคย')+' · <button class="k-ref" onclick="delete AGB[\''+p.ag+'\'];render()">'+T('רענון','รีเฟรช')+'</button></div>';
+  var h=(DRY?'<div class="dryb">'+(DEMO?'הדגמה: ספר מדומה לבום. שום שינוי לא נשמר':'מצב בדיקה: שום שינוי לא נשמר')+'</div>':'')+'<div class="kb" style="'+pTint(pid)+'">'+
+    '<div class="k-bar0"><button class="back" onclick="go(\'home\')">→ סוכנים</button>'+syncBadge()+'</div>'+
+    '<div class="k-who"><span class="agb-av" aria-hidden="true">'+esc(letter(p.name))+'</span><div><small>ספר הסוכן</small><h1>'+esc(p.name)+'</h1></div></div>'+
+    '<div id="lockw">'+lockCard(pid)+'</div>';
+  if(p.ag)h+='<button class="k-gear'+(panel?' on':'')+'" onclick="kbPanel('+(panel?'false':'true')+')">'+(panel?'→ חזרה לספר של '+esc(p.name):'⚙️ ההלוואה שנתת: הגדרות ופעולות <span>‹</span>')+'</button>';
+  if(panel){
+    if(!p.ag)h+='<div class="k-empty"><b>עוד לא משויך ספר לווים ל'+esc(p.name)+'</b><br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר</button></div>';
+    else if(bk&&bk.gone)h+='<div class="k-empty">הספר שהיה משויך כבר לא קיים.<br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר אחר</button></div>';
+    h+='<div id="kbody">'+personPanel(pid)+'</div>';
   }
-  h+=body+'</div></div>';
+  h+='</div>';
   $('view').innerHTML=h;
-  if(!th&&BK.tab!=='eldad'){var names={};names[p.name]=1;D.people.forEach(function(x){names[x.name]=1});if(bk&&bk.B)bk.B.loans.forEach(function(l){names[String(l.name).trim()]=1});AGE.tr($('kbody'),names)}
+  agMount(panel||(bk&&bk.gone)?null:p.ag,pid);
 }
 /* agent buttons on the home page: a short line from the agent's own book, when it is loaded */
 function agLine(p){var bk=p.ag&&AGB[p.ag];if(!bk||!bk.B)return '';var n=AGE.nums(bk.B);return n.b.active+' לווים'+(n.b.arrears>0.5?' · פיגור '+money(n.b.arrears):'')}
