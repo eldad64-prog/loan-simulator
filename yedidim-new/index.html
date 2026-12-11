@@ -468,6 +468,10 @@ h1{text-shadow:0 1px 0 #fff,0 3px 6px rgba(40,34,110,.15)}
 .agf{position:fixed;inset:0;z-index:45;background:#ECEBF5}
 #agbook{max-width:560px;margin:0 auto}#agbook iframe{display:block;width:100%;height:100vh;height:100dvh;border:0;background:#F4F7F5}
 body.inbook .tabs{display:none}body.inbook .wrap{padding-bottom:0}
+.k-top{display:flex;gap:6px;align-items:center}.k-pill{border:1.5px solid #D6D4E6;border-radius:99px;padding:5px 12px;font-size:13.5px;font-weight:700;color:#3B32A8;background:#fff;min-height:38px}
+.k-doors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:2px 0 14px}.k-door{background:#fff;border:1.5px solid #D6D4E6;border-radius:16px;padding:10px 2px 8px;text-align:center;font-size:12.5px;font-weight:700;min-height:76px;box-shadow:0 3px 0 #D6D4E6;line-height:1.25;color:var(--ink)}.k-door i{display:block;font-style:normal;font-size:22px;color:#3B32A8;margin-bottom:3px}.k-door:active{transform:translateY(2px);box-shadow:0 1px 0 #D6D4E6}
+.k-dh{font-size:22px;margin:4px 0 12px}
+.k-lmon{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:10px;font-size:13px;color:#6B5A2E}.k-lmon b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}.k-lmon .idle b,.k-lmon .idle span{color:#B4483A}
 .k-gear{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin:0 0 12px;padding:10px 16px;border-radius:16px;background:#fff;border:1.5px solid #E9C46A;font-weight:700;font-size:15px;color:#7A5000;text-align:start;box-shadow:0 3px 0 #E9C46A}
 .k-gear span{font-size:20px}.k-gear.on{background:#3B32A8;color:#fff;border-color:#3B32A8;box-shadow:0 3px 0 #241D78}.agf iframe{width:100%;height:100%;border:0;display:block}
 .k-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:linear-gradient(180deg,#E5E4F0,#F3F3F9);border-radius:18px;padding:5px;margin-bottom:14px;box-shadow:inset 0 2px 5px rgba(40,34,110,.16);position:sticky;top:6px;z-index:4}
@@ -810,7 +814,6 @@ function personPanel(pid){
   if(info.length)h+='<div class="pinfos">'+info.join('')+'</div>';
   if(p.note)h+='<p class="ex" style="text-align:right;margin:-6px 0 12px">'+esc(p.note)+'</p>';
   h+='<div class="acts" style="margin-top:0"><button class="btn pri" onclick="openLoanSheet(null,\''+pid+'\')">+ הלוואה חדשה</button><button class="btn sec2" onclick="openPerson(\''+pid+'\')">✏️ פרטי הסוכן</button></div>';
-  h+='<button class="btn full agwa" style="margin:10px 0 6px" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור לספר ל'+esc(p.name)+' בוואטסאפ</button>';
   h+='<button class="btn full dxb" style="margin:4px 0 8px" onclick="dxFor({k:\'p\',pid:\''+pid+'\'},person(\''+pid+'\').name)">📊 אבחון עסק: הכנסות מול הוצאות</button>';
   h+='<button class="more-link" style="margin:0 0 10px" onclick="openAgBook(\''+pid+'\',true)">'+(p.ag?'החלפת הספר המשויך':'שיוך ספר לווים')+' ‹</button>';  (D.temps||[]).filter(function(x){return x.pid===pid}).forEach(function(x){
     var live=NOW<x.end;
@@ -1712,7 +1715,7 @@ var AGE=(function(){
   function first(s){s=String(s||'?').trim().replace(/^[เแโใไ]/,'');return s.charAt(0)||'?'}
   /* ---- engine ---- */
   function paysOf(B,l){return (B.pays||[]).filter(function(p){return p.loan===l.id})}
-  function paidSum(ps){var s=0;ps.forEach(function(p){if(p.m!=='x')s+=+p.amount||0});return s}
+  function paidSum(ps){var s=0;ps.forEach(function(p){if(p.m!=='x'&&p.k!=='p')s+=+p.amount||0});return s}
   function ND(l){return +l.days>0?+l.days:24}function dDays(l){var a=[];for(var i=1;i<=ND(l);i++)a.push(addD(l.start,i));return a}
   function dInst(l){return (+l.principal||0)*(1+(+l.rate||0)/100)/ND(l)}
   function mFee(l){return (+l.principal||0)*(+l.rate||0)/100}
@@ -1947,7 +1950,7 @@ var AGE=(function(){
     h+='<div class="k-card"><div class="k-g2"><div><span>เงินต้นที่ปล่อยอยู่</span><b>'+money(b.out)+'</b></div><div><span>ลูกหนี้</span><b>'+b.n+' คน</b></div><div><span>ครบรอบภายใน 7 วัน</span><b>'+b.endWeek+' คน</b></div><div><span>ค่าธรรมเนียมในเดือน</span><b>'+money(t.fee)+'</b></div></div></div>';
     return h;
   }
-  E.addD=addD;
+  E.addD=addD;E.ND=ND;E.stat=stat;
   E.view=function(B){E.TODAY=localToday();B.loans=B.loans||[];B.pays=B.pays||[];
     if(BK.v!=='card'&&BK.tab==='today'&&BK.day&&BK.day<E.TODAY)return vDay(B,BK.day);
     if(BK.v==='card')return vCard(B,BK.id);if(BK.tab==='list')return vList(B);if(BK.tab==='sum')return vSum(B);return vToday(B)};
@@ -2039,6 +2042,7 @@ function lockCard(pid){
     var nx=(l.periods||[]).filter(function(x){return x.from>NOW}).sort(function(a,b){return a.from<b.from?-1:1})[0];
     if(nx&&!l.free)line+='<br><i>'+T('מ'+mName(nx.from)+': ','ตั้งแต่ '+thM(nx.from)+': ')+(nx.mode==='acc'?T('צבירה '+pct(nx.rate),'สะสม '+pct(nx.rate)):T('תשלום '+pct(nx.rate)+', לסוכן '+pct(nx.share),'จ่ายทุกเดือน '+pct(nx.rate)+' ส่วนของตัวแทน '+pct(nx.share)))+'</i>';
     h+='<div class="k-lrow"><small>'+T('הלוואה','เงินกู้')+' '+(i+1)+'</small><span>'+line+'</span></div>'});
+  var am=agMoney(pid);if(am)h+='<div class="k-lmon"><div><span>'+T('אצל לווים','ปล่อยอยู่')+'</span><b>'+money(am.out)+'</b></div>'+(am.res>0.5?'<div><span>'+T('שמור ללווה חדש','เก็บไว้ให้ลูกหนี้ใหม่')+'</span><b>'+money(am.res)+'</b></div>':'')+'<div class="'+(am.idle>0.5?'idle':'')+'"><span>💤 '+T('לא מנוצל','ยังไม่ได้ใช้')+'</span><b>'+money(am.idle)+'</b></div></div>';
   if(t.me>0.5)h+='<div class="k-lsum"><span>'+T('לאלדד החודש','ส่งเอลดาดเดือนนี้')+'</span><b>'+money(t.me)+'</b>'+(t.recv>0.5?'<small>'+T('התקבל '+money(t.recv),'รับแล้ว '+money(t.recv))+'</small>':'')+'</div>';
   if(t.arrears>0.5)h+='<div class="k-larr">'+T('חוב לאלדד מחודשים קודמים','ค้างส่งเอลดาดจากเดือนก่อน')+' '+money(t.arrears)+'</div>';
   return h+'</div>';
@@ -2065,38 +2069,87 @@ function agFrameClose(){var f=$('agf');if(f){f.hidden=true;f.innerHTML=''}docume
 function agBookChanged(id){if(!/^demo-/.test(id))delete AGB[id]}
 /* the demo book (?demo=bom) handed to the agent app, which cannot load it from the cloud */
 function agDemoBook(id){var a=AGB[id];return a&&a.demo?{agent:a.agent,B:JSON.parse(JSON.stringify(a.B))}:null}
-/* The agent page (since 11.12): on top what Eldad gave the agent (the yellow card), then straight the agent's own book,
-   exactly as the agent sees it, editable by Eldad. Eldad's own settings and actions open from the yellow card.
-   The book lives in #agbook (outside #view), so re-rendering this page never reloads it. */
-function agMount(ag,pid){var box=$('agbook');if(!box)return;
-  if(!ag){box.hidden=true;document.body.classList.remove('inbook');return}
-  if(box.dataset.ag!==ag){box.dataset.ag=ag;box.innerHTML='<iframe title="ספר הסוכן" src="../agent/?a='+encodeURIComponent(ag)+'&from=yd&embed=inline&p='+encodeURIComponent(pid)+'&t='+Date.now()+'"></iframe>'}
+/* The agent page (since 12.12): the yellow card (what Eldad gave and where that money is now), a row of 5 buttons,
+   each opening one screen only: מול אלדד (Eldad's own settings, here) · סיכום ספר · לווים · עדכון יומי · הלוואה חדשה (the agent's own book).
+   The book lives in #agbook (outside #view): it loads once, hidden, and each button just switches its screen. */
+function agMount(ag,pid,door){var box=$('agbook');if(!box)return;
+  if(ag&&box.dataset.ag!==ag){box.dataset.ag=ag;box.innerHTML='<iframe title="ספר הסוכן" src="../agent/?a='+encodeURIComponent(ag)+'&from=yd&embed=inline&hub=1'+(door?'&v='+door:'')+'&p='+encodeURIComponent(pid)+'&t='+Date.now()+'"></iframe>';door=null}
+  if(!ag||!door){box.hidden=true;document.body.classList.remove('inbook');return}
+  var w=agWin();if(w&&w.hubGo)try{w.hubGo(door)}catch(e){}
   box.hidden=false;document.body.classList.add('inbook')}
-/* the book switched language (the 🌐 button inside it): the yellow card follows */
-function agLang(l){BKL=l==='th'?'th':'he';var w=$('lockw');if(w&&BK.pid)w.innerHTML=lockCard(BK.pid)}
+function agWin(){var f=document.querySelector('#agbook iframe');try{return f&&f.contentWindow}catch(e){return null}}
+/* the book switched language (inside it, or from the 🌐 button here): this page follows */
+function agLang(l){BKL=l==='th'?'th':'he';try{lsSet('yd2.bklang',BKL)}catch(e){}if(route.v==='p'&&BK.pid&&!BK.door)render();else{var w=$('lockw');if(w&&BK.pid)w.innerHTML=lockCard(BK.pid)}}
+function hubLang(){var w=agWin();if(w&&w.setLang&&w.VIEW){w.setLang();return}agLang(BKL==='th'?'he':'th')}
 /* business check for one borrower, opened from the borrower's card inside the book */
 function agDx(ag,lid){var p=D.people.find(function(x){return x.ag===ag});if(!p)return;BK.pid=p.id;dxBorrower(lid)}
-function kbPanel(open){BK.tab=open?'eldad':'book';render();window.scrollTo(0,0)}
+function kbPanel(open){hubDoor(open?'eldad':null)}
+function hubDoor(d){BK.door=d||null;if(!d){var w=agWin();try{if(w&&w.closeSheet)w.closeSheet()}catch(e){}}render();window.scrollTo(0,0)}
+/* money kept by the agent for a new borrower (same rule as in the book) */
+function agReserved(B){var s=0;(B.loans||[]).forEach(function(l){if(l.closed&&l.end==='res')s+=+l.principal||0;if(l.src==='res')s-=+l.srcAmt||+l.principal||0});return Math.max(0,s)}
+/* where Eldad's money is now: with borrowers / kept for a new borrower / not used */
+function agMoney(pid){var p=person(pid),bk=p&&p.ag&&AGB[p.ag];if(!bk||!bk.B)return null;
+  var given=personStats(pid).principal,out=AGE.nums(bk.B).b.out,res=agReserved(bk.B);
+  return {given:given,out:out,res:res,idle:Math.max(0,given-out-res)}}
+/* "what changed" since Eldad last looked: a daily borrower finished 30 days (or a round), a loan closed, a new loan.
+   Money that came back can be marked as taken by Eldad (it goes into his payments: principal + fee) or as moved to a new loan. */
+function agEvents(pid){var p=person(pid),bk=p&&p.ag&&AGB[p.ag];if(!bk||!bk.B)return [];var B=bk.B,T0=AGE.TODAY,from=AGE.addD(T0,-21),seen=p.seen||{},ev=[];
+  (B.loans||[]).forEach(function(l){
+    if(l.type==='d'){var n=AGE.ND(l),step=Math.min(30,n),r=+l.rate||0;
+      for(var k=step;k<=n;k=(k+step>n&&k<n)?n:k+step){var dt=AGE.addD(l.start,k),key=l.id+':'+(l.cycle||1)+':'+k;
+        if(dt<T0&&dt>=from&&!seen[key]){var a0=AGE.addD(l.start,k-step),got=0;(B.pays||[]).forEach(function(q){if(q.loan===l.id&&q.m!=='x'&&q.for&&q.for>a0&&q.for<=dt)got+=+q.amount||0});
+          var pr=Math.round(got*100/(100+r));ev.push({key:key,l:l,kind:'mile',days:k,got:got,pr:pr,fee:Math.round(got-pr),ask:got>0.5&&(n>30||l.end==='eldad')})}
+        if(k===n)break}}
+    if(l.closed&&l.closed>=from&&!seen['c:'+l.id])ev.push({key:'c:'+l.id,l:l,kind:'closed',pr:+l.principal||0,fee:0,got:+l.principal||0,ask:l.end==='eldad'});
+    if(l.created&&l.created>=from&&!seen['n:'+l.id])ev.push({key:'n:'+l.id,l:l,kind:'new'})});
+  return ev}
+function agSrcTxt(l){return l.src==='res'?'מהכסף השמור':l.src==='idle'?'מכסף לא מנוצל (לווה שסיים)':'כסף חדש מאלדד'}
+function agEndTxt(l){return l.end==='eldad'?'חוזרת לאלדד':l.end==='res'?'נשמרת ללווה חדש':'עוברת ל"לא מנוצל"'}
+var EVSHOWN={};
+function agPopup(pid){var ev=agEvents(pid);if(!ev.length)return;EVSHOWN[pid]=1;var p=person(pid),nm=function(l){return esc(AGE.tr?THHE.he(l.name):l.name)};
+  var h='<h2>🔔 מה השתנה אצל '+esc(p.name)+'</h2><div class="sub">מאז הפעם הקודמת</div>';
+  ev.forEach(function(e,i){var l=e.l;h+='<div class="card" style="margin:8px 0;border:2px solid '+(e.ask?'#F2B134':'var(--line)')+'">';
+    if(e.kind==='mile')h+='<b>'+nm(l)+' השלים/ה '+e.days+' יום</b><div>התקבלו '+money(e.got)+(e.got>0.5?' (קרן '+money(e.pr)+' · עמלה '+money(e.fee)+')':'')+'</div>';
+    else if(e.kind==='closed')h+='<b>'+nm(l)+' סגר/ה את ההלוואה</b><div>הקרן '+money(e.pr)+' '+agEndTxt(l)+'</div>';
+    else h+='<b>🆕 לווה חדש: '+nm(l)+'</b><div>קרן '+money(l.principal)+' · '+agSrcTxt(l)+'</div>';
+    if(e.ask)h+='<div class="acts" style="grid-template-columns:1fr 1fr;margin-top:8px"><button class="btn pri" onclick="agRealize(\''+pid+'\','+i+')">💰 מימשתי '+money(e.got)+'</button><button class="btn sec2" onclick="agSeen(\''+pid+'\',['+i+'],\'moved\')">↪ הופנה להלוואה חדשה</button></div>';
+    h+='</div>'});
+  var info=ev.map(function(e,i){return e.ask?-1:i}).filter(function(i){return i>=0});
+  h+='<div class="acts" style="grid-template-columns:1fr"><button class="btn sec2" onclick="agSeen(\''+pid+'\',['+info.join(',')+'],\'seen\')">'+(info.length<ev.length?'ראיתי (את מה שצריך החלטה אחליט אחר כך)':'ראיתי')+'</button></div>';
+  agPopup.ev=ev;openSheet(h)}
+function agSeen(pid,idx,v){var p=person(pid),ev=agPopup.ev||[];p.seen=p.seen||{};idx.forEach(function(i){if(ev[i])p.seen[ev[i].key]=v+':'+AGE.TODAY});closeSheet();save(true);toast(v==='moved'?'נרשם: הכסף עבר להלוואה חדשה':'נשמר');render()}
+/* Eldad took the money that came back: principal comes off what he gave, the fee counts as income */
+function agRealize(pid,i){var e=(agPopup.ev||[])[i],p=person(pid);if(!e)return;
+  var ls=loansOf(pid).filter(function(l){return !l.free}),l=ls.sort(function(a,b){return calcLoan(b).principal-calcLoan(a).principal})[0]||loansOf(pid)[0];
+  if(!l){toast('אין הלוואה של אלדד אצל הסוכן');return}
+  var d=new Date().toISOString().slice(0,10),note='מימוש: '+(AGE.tr?THHE.he(e.l.name):e.l.name)+(e.kind==='mile'?' '+e.days+' יום':' סגירה');l.payments=l.payments||[];
+  if(e.pr>0.5)l.payments.push({id:uid(),date:d,month:NOW,kind:'principal',amount:e.pr,note:note});
+  if(e.fee>0.5)l.payments.push({id:uid(),date:d,month:NOW,kind:'fee',amount:e.fee,note:note});
+  p.seen=p.seen||{};p.seen[e.key]='taken:'+AGE.TODAY;closeSheet();save(true);toast('נרשם: קרן '+money(e.pr)+(e.fee>0.5?' + עמלה '+money(e.fee):''));render()}
 function renderBook(pid){
   var p=person(pid);
-  if(BK.pid!==pid)BK={pid:pid,tab:'book',v:'today',id:null,f:'all',lv:BK.lv||'cards',m:null,day:null};
-  var panel=BK.tab==='eldad'||!p.ag,bk=p.ag?AGB[p.ag]:null;
+  if(BK.pid!==pid)BK={pid:pid,tab:'book',v:'today',id:null,f:'all',lv:BK.lv||'cards',m:null,day:null,door:null};
+  var bk=p.ag?AGB[p.ag]:null,door=p.ag&&!(bk&&bk.gone)?BK.door:'eldad';
   if(p.ag&&!bk)kbLoad(p.ag);
-  var h=(DRY?'<div class="dryb">'+(DEMO?'הדגמה: ספר מדומה לבום. שום שינוי לא נשמר':'מצב בדיקה: שום שינוי לא נשמר')+'</div>':'')+'<div class="kb" style="'+pTint(pid)+'">'+
-    '<div class="k-bar0"><button class="back" onclick="go(\'home\')">→ סוכנים</button>'+syncBadge()+'</div>'+
-    '<div class="k-who"><span class="agb-av" aria-hidden="true">'+esc(letter(p.name))+'</span><div><small>ספר הסוכן</small><h1>'+esc(p.name)+'</h1></div></div>'+
-    '<div id="lockw">'+lockCard(pid)+'</div>';
-  if(p.ag)h+='<button class="k-gear'+(panel?' on':'')+'" onclick="kbPanel('+(panel?'false':'true')+')">'+(panel?'→ חזרה לספר של '+esc(p.name):'⚙️ ההלוואה שנתת: הגדרות ופעולות <span>‹</span>')+'</button>';
-  if(panel){
-    if(!p.ag)h+='<div class="k-empty"><b>עוד לא משויך ספר לווים ל'+esc(p.name)+'</b><br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר</button></div>';
-    else if(bk&&bk.gone)h+='<div class="k-empty">הספר שהיה משויך כבר לא קיים.<br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">שיוך ספר אחר</button></div>';
-    h+='<div id="kbody">'+personPanel(pid)+'</div>';
-  }
+  var h=(DRY?'<div class="dryb">'+(DEMO?'הדגמה: ספר מדומה לבום. שום שינוי לא נשמר':'מצב בדיקה: שום שינוי לא נשמר')+'</div>':'')+'<div class="kb" style="'+pTint(pid)+'">';
+  if(door&&p.ag&&!(bk&&bk.gone)){ /* one screen */
+    var D5={eldad:'💰 מול אלדד',sum:'▦ סיכום ספר',list:'☰ לווים',today:'✓ עדכון יומי','new':'＋ הלוואה חדשה'};
+    h+='<div class="k-bar0"><button class="back" onclick="hubDoor(null)">→ '+esc(p.name)+'</button>'+syncBadge()+'</div>';
+    if(door==='eldad')h+='<h2 class="k-dh">'+D5.eldad+'</h2><div id="kbody">'+personPanel(pid)+'</div>';
+    h+='</div>';$('view').innerHTML=h;agMount(p.ag,pid,door==='eldad'?null:door);return}
+  h+='<div class="k-bar0"><button class="back" onclick="BK.door=null;go(\'home\')">→ סוכנים</button><span class="k-top">'+(p.ag?'<button class="k-pill" onclick="hubLang()">🌐 '+(BKL==='th'?'עברית':'ไทย')+'</button>':'')+syncBadge()+'</span></div>'+
+    '<div class="k-who"><span class="agb-av" aria-hidden="true">'+esc(letter(p.name))+'</span><div><small>ספר הסוכן</small><h1>'+esc(p.name)+'</h1></div></div>';
+  if(p.ag)h+='<button class="btn full agwa" style="margin:0 0 12px" onclick="agInvite(\''+pid+'\')">📨 שליחת הקישור לספר ל'+esc(p.name)+' בוואטסאפ</button>';
+  h+='<div id="lockw">'+lockCard(pid)+'</div>';
+  if(!p.ag||(bk&&bk.gone)){
+    h+='<div class="k-empty">'+(p.ag?'הספר שהיה משויך כבר לא קיים.':'<b>עוד לא משויך ספר לווים ל'+esc(p.name)+'</b>')+'<br><br><button class="btn pri" onclick="openAgBook(\''+pid+'\',true)">'+(p.ag?'שיוך ספר אחר':'שיוך ספר')+'</button></div><div id="kbody">'+personPanel(pid)+'</div></div>';
+    $('view').innerHTML=h;agMount(null);return}
+  h+='<div class="k-doors">'+[['eldad','💰','מול אלדד','กับเอลดาด'],['sum','▦','סיכום ספר','สรุป'],['list','☰','לווים','ลูกหนี้'],['today','✓','עדכון יומי','วันนี้'],['new','＋','הלוואה חדשה','เงินกู้ใหม่']].map(function(d){return '<button class="k-door" onclick="hubDoor(\''+d[0]+'\')"><i aria-hidden="true">'+d[1]+'</i>'+T(d[2],d[3])+'</button>'}).join('')+'</div>';
   h+='</div>';
   $('view').innerHTML=h;
-  agMount(panel||(bk&&bk.gone)?null:p.ag,pid);
-}
-/* agent buttons on the home page: a short line from the agent's own book, when it is loaded */
+  agMount(p.ag,pid,null); /* loads the book in the background, hidden */
+  if(bk&&bk.B&&!EVSHOWN[pid]&&$('sheet').hidden)setTimeout(function(){if(route.v==='p'&&BK.pid===pid&&!BK.door)agPopup(pid)},300);
+}/* agent buttons on the home page: a short line from the agent's own book, when it is loaded */
 function agLine(p){var bk=p.ag&&AGB[p.ag];if(!bk||!bk.B)return '';var n=AGE.nums(bk.B);return n.b.active+' לווים'+(n.b.arrears>0.5?' · פיגור '+money(n.b.arrears):'')}
 
 /* ================= business check: income vs expenses =================
