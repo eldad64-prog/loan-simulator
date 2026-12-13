@@ -97,6 +97,7 @@ var T={
   debts:'ตอนนี้ผ่อนหนี้เดือนละเท่าไร (บาท)',private:'มีหนี้นอกระบบ หรือแชร์ อยู่หรือไม่',no:'ไม่มี',yes:'มี',privateAmt:'ผ่อนเดือนละเท่าไร (บาท)',
   loanCount:'ตอนนี้มีหนี้หรือเงินกู้ที่ต้องผ่อนกี่รายการ',loanN:'หนี้รายการที่ {n}',lType:'กู้จากใคร',lt_bank:'ธนาคาร',lt_card:'บัตรเครดิต',lt_car:'ไฟแนนซ์รถ',lt_person:'บุคคล (นอกระบบ)',lt_group:'วงแชร์',lt_other:'อื่น ๆ',
   lPay:'ผ่อนเดือนละเท่าไร (บาท)',lMethod:'จ่ายคืนอย่างไร',m_bank:'โอน/หักบัญชีธนาคาร',m_cash:'เงินสด',m_other:'อื่น ๆ',mOther:'อธิบายวิธีจ่าย',
+  hasLoans:'ตอนนี้มีเงินกู้หรือไฟแนนซ์ที่ผ่อนอยู่หรือไม่',addLoan:'+ มีอีกรายการ',rmLoan:'ลบรายการนี้',loanDocQ:'สัญญาหรือใบแจ้งยอดของหนี้รายการนี้',
   d_loan:'เอกสารหนี้รายการที่ {n}',loanDocHint:'สัญญา ใบแจ้งยอด หรือรูปที่แสดงยอดหนี้และยอดผ่อน ของหนี้แต่ละรายการ',
   s4:'ถ้าเกิด…',scen1:'ถ้าเดือนหน้ารายได้ลดลง 30% จะทำอย่างไร',sc1_save:'มีเงินเก็บ',sc1_cut:'ลดค่าใช้จ่าย',sc1_ask:'ขอยืมคนอื่น',sc1_unsure:'ยังไม่แน่ใจ',
   scen2:'ถ้ามีเดือนหนึ่งจ่ายไม่ได้ จะทำอย่างไร',sc2_notify:'แจ้งล่วงหน้าและหาทางออกด้วยกัน',sc2_delay:'ขอเลื่อนสั้น ๆ',sc2_wait:'รอให้ผ่านไปเอง',
@@ -121,6 +122,7 @@ var T={
   debts:'How much do you pay on debts each month? (THB)',private:'Do you have a private loan or a saving-group loan?',no:'No',yes:'Yes',privateAmt:'How much per month? (THB)',
   loanCount:'How many loans or debts are you paying now?',loanN:'Loan {n}',lType:'Who lent it?',lt_bank:'Bank',lt_card:'Credit card',lt_car:'Car/motorbike finance',lt_person:'Private person',lt_group:'Saving group',lt_other:'Other',
   lPay:'How much per month? (THB)',lMethod:'How do you pay it back?',m_bank:'Bank transfer / auto debit',m_cash:'Cash',m_other:'Other',mOther:'Describe how you pay',
+  hasLoans:'Are you paying any loan or finance now?',addLoan:'+ I have another one',rmLoan:'Remove this one',loanDocQ:'Contract or statement of this loan',
   d_loan:'Loan {n} document',loanDocHint:'For each loan: the contract, a statement, or a photo that shows the debt and the monthly payment.',
   s4:'If it happens…',scen1:'Your income drops by 30% next month. What will you do?',sc1_save:'I have savings',sc1_cut:'Cut expenses',sc1_ask:'Borrow from someone',sc1_unsure:'Not sure',
   scen2:'One month you cannot pay. What will you do?',sc2_notify:'Tell you early and find a solution together',sc2_delay:'Ask for a short delay',sc2_wait:'Wait until it passes',
@@ -173,9 +175,13 @@ function chips(name,opts){return '<div class="chips" data-n="'+name+'">'+opts.ma
 function inp(name,mode,ph){return '<input id="f_'+name+'" inputmode="'+(mode||'text')+'" value="'+esc(A[name]==null?'':A[name])+'" placeholder="'+esc(ph||'')+'" oninput="setv(\''+name+'\',this.value)">'}
 function pick(n,v){A[n]=v;draw(true)}
 /* One entry per declared loan; totals feed the old fields the score already reads (debts, privateLoan, privateAmt). */
-function loansFit(){var n=parseInt(A.loanCount||'0',10)||0;A.loans=(A.loans||[]).slice(0,n);while(A.loans.length<n)A.loans.push({})}
+/* Yes/no first; "yes" opens one loan card with its document upload right there. loanCount stays in sync for the manager side. */
+function loansFit(){if(A.hasLoans==null&&A.loanCount!=null)A.hasLoans=A.loanCount==='0'?'no':'yes';if(A.hasLoans==='no')A.loanCount='0';else if(A.hasLoans==='yes'&&!(parseInt(A.loanCount,10)>0))A.loanCount='1';var n=parseInt(A.loanCount||'0',10)||0;A.loans=(A.loans||[]).slice(0,n);while(A.loans.length<n)A.loans.push({})}
 function lchips(i,f,opts){var l=A.loans[i];return '<div class="chips" id="f_l'+i+'_'+f+'">'+opts.map(function(o){return '<button type="button" class="'+(l[f]===o[0]?'on':'')+'" onclick="A.loans['+i+'].'+f+'=\''+o[0]+'\';draw(true)">'+t(o[1])+'</button>'}).join('')+'</div>'}
 function loansSum(){var d=0,p=0;(A.loans||[]).forEach(function(l){var v=num(l.pay)||0;d+=v;if(l.type==='person'||l.type==='group')p+=v});A.debts=String(d);A.privateLoan=p>0||(A.loans||[]).some(function(l){return l.type==='person'||l.type==='group'})?'yes':'no';A.privateAmt=p?String(p):''}
+function pickLoans(v){A.hasLoans=v;A.loanCount=v==='no'?'0':String(Math.max(1,(A.loans||[]).length));draw(true)}
+function addLoan(){A.loanCount=String(Math.min(6,(A.loans||[]).length+1));draw(true)}
+async function rmLoan(i){var n=(A.loans||[]).length;A.loans.splice(i,1);for(var j=i+1;j<n;j++)F['loan'+j]=F['loan'+(j+1)];delete F['loan'+n];A.loanCount=String(A.loans.length);if(!A.loans.length){A.hasLoans='no';A.loanCount='0'}await save();draw(true)}
 function setv(n,v){if(n==='income'&&A.income!==undefined&&String(A.income)!==String(v)){S._incTouched=true}A[n]=v}
 
 function draw(keepScroll){
@@ -197,15 +203,18 @@ function draw(keepScroll){
        (A.source==='salary'?'<div class="q"><label for="f_payDay">'+t('payDay')+'</label>'+inp('payDay','numeric','1-31')+'</div>':'');
   }else if(st===3){
     h+='<h1>'+t('s3')+'</h1><div class="q"><label for="f_income">'+t('income')+'</label>'+inp('income','numeric')+'<div class="hint">'+t('incomeHint')+'</div></div>'+
-       '<div class="q"><div class="lbl">'+t('loanCount')+'</div>'+chips('loanCount',[['0','0'],['1','1'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6']])+'</div>';
+       '<div class="q"><div class="lbl">'+t('hasLoans')+'</div><div class="chips" data-n="hasLoans">'+[['yes','yes'],['no','no']].map(function(o){return '<button type="button" class="'+(A.hasLoans===o[0]?'on':'')+'" onclick="pickLoans(\''+o[0]+'\')">'+t(o[1])+'</button>'}).join('')+'</div></div>';
     loansFit();
     (A.loans||[]).forEach(function(l,i){
-      h+='<div class="loan" id="loan'+i+'"><div class="lt">'+t('loanN',{n:i+1})+'</div>'+
+      var dk='loan'+(i+1),dok=(F[dk]||[]).length>0;
+      h+='<div class="loan" id="loan'+i+'"><div class="lt" style="display:flex;justify-content:space-between;align-items:center">'+t('loanN',{n:i+1})+(A.loans.length>1?'<button type="button" onclick="rmLoan('+i+')" style="border:0;background:none;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer">'+t('rmLoan')+'</button>':'')+'</div>'+
+        '<div class="doc'+(dok?' ok':'')+'" id="ld'+i+'"><div class="t"><b>'+t('loanDocQ')+'<span class="req">'+t('required')+'</span></b><span id="ds_'+dk+'">'+(dok?'✓ '+t('uploaded',{n:F[dk].length}):'')+'</span></div><label>'+(dok?t('again'):t('upload'))+'<input type="file" accept="image/*,application/pdf" onchange="upload(\''+dk+'\',this)"></label></div>'+
         '<div class="q"><div class="lbl">'+t('lType')+'</div>'+lchips(i,'type',[['bank','lt_bank'],['card','lt_card'],['car','lt_car'],['person','lt_person'],['group','lt_group'],['other','lt_other']])+'</div>'+
         '<div class="q"><label for="f_l'+i+'_pay">'+t('lPay')+'</label><input id="f_l'+i+'_pay" inputmode="numeric" value="'+esc(l.pay||'')+'" oninput="A.loans['+i+'].pay=this.value"></div>'+
         '<div class="q"><div class="lbl">'+t('lMethod')+'</div>'+lchips(i,'method',[['bank','m_bank'],['cash','m_cash'],['other','m_other']])+'</div>'+
         (l.method==='other'?'<div class="q"><label for="f_l'+i+'_mo">'+t('mOther')+'</label><input id="f_l'+i+'_mo" value="'+esc(l.methodOther||'')+'" oninput="A.loans['+i+'].methodOther=this.value"></div>':'')+'</div>';
     });
+    if(A.hasLoans==='yes'&&(A.loans||[]).length<6)h+='<button type="button" class="btn sec" style="width:100%;margin-bottom:12px" onclick="addLoan()">'+t('addLoan')+'</button>';
   }else if(st===4){
     h+='<h1>'+t('s4')+'</h1><div class="q"><div class="lbl">'+t('scen1')+'</div>'+chips('scen1',[['save','sc1_save'],['cut','sc1_cut'],['ask','sc1_ask'],['unsure','sc1_unsure']])+'</div>'+
        '<div class="q"><div class="lbl">'+t('scen2')+'</div>'+chips('scen2',[['notify','sc2_notify'],['delay','sc2_delay'],['wait','sc2_wait']])+'</div>';
@@ -235,7 +244,7 @@ function need(){
   if(st===0&&!A.pledge)bad.push('pl');
   if(st===1){nOk('amount');cOk('months');cOk('purpose')}
   if(st===2){cOk('source');if(!(A.employer||'').trim())bad.push('employer');var y=num(A.startYear),cy=new Date().getFullYear();if(y>=2513&&y<=cy+543){y-=543;A.startYear=String(y)}if(!(y>=1970&&y<=cy))bad.push('startYear');if(A.source==='salary'){var d=num(A.payDay);if(!(d>=1&&d<=31))bad.push('payDay')}else delete A.payDay}
-  if(st===3){nOk('income');cOk('loanCount');loansFit();(A.loans||[]).forEach(function(l,i){if(!l.type)bad.push('l'+i+'_type');var v=num(l.pay);if(!(v>0))bad.push('l'+i+'_pay');if(!l.method)bad.push('l'+i+'_method');if(l.method==='other'&&!(l.methodOther||'').trim())bad.push('l'+i+'_mo')});if(!bad.length)loansSum()}
+  if(st===3){nOk('income');cOk('hasLoans');loansFit();(A.loans||[]).forEach(function(l,i){if(!(F['loan'+(i+1)]||[]).length)bad.push('ld'+i);if(!l.type)bad.push('l'+i+'_type');var v=num(l.pay);if(!(v>0))bad.push('l'+i+'_pay');if(!l.method)bad.push('l'+i+'_method');if(l.method==='other'&&!(l.methodOther||'').trim())bad.push('l'+i+'_mo')});if(!bad.length)loansSum()}
   if(st===4){cOk('scen1');cOk('scen2')}
   if(st===5){cOk('guarantor');if(A.guarantor==='biz'||A.guarantor==='two'){if(!(A.g1||'').trim())bad.push('g1')}if(A.guarantor==='two'&&!(A.g2||'').trim())bad.push('g2')}
   return bad;
