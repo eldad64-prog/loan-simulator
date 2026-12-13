@@ -257,12 +257,25 @@ async function go(d){
   if(await save({step:ns}))draw();
 }
 async function save(extra){
-  $('saving').textContent=t('saving');
+  $('saving').textContent=t('saving');clearTimeout(AS_T);AS_DIRTY=false;
   var row=Object.assign({answers:A,signals:S,files:F,updated_at:new Date().toISOString()},extra||{});
   var r=await sb.from('yd_apps').update(row).eq('id',APP.id).select('*').single();
   if(r.error){$('saving').textContent=t('saveErr');return false}
   APP=r.data;$('saving').textContent=t('saved');setTimeout(function(){$('saving').textContent=''},1500);return true;
 }
+/* Draft autosave: whatever the client typed or picked is kept even if they leave mid-step; the same link reopens it. */
+var AS_T=null,AS_DIRTY=false;
+function autoSave(now){AS_DIRTY=true;clearTimeout(AS_T);AS_T=setTimeout(flushDraft,now?0:1500)}
+async function flushDraft(){
+  clearTimeout(AS_T);if(!AS_DIRTY||!APP||APP.submitted_at)return;AS_DIRTY=false;
+  var r=await sb.from('yd_apps').update({answers:A,signals:S,files:F,updated_at:new Date().toISOString()}).eq('id',APP.id).select('updated_at').single();
+  if(r.error){AS_DIRTY=true;$('saving').textContent=t('saveErr');return}
+  $('saving').textContent=t('saved');setTimeout(function(){$('saving').textContent=''},1500);
+}
+document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#card'))autoSave()});
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#card .chips'))autoSave()});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&AS_DIRTY)flushDraft()});
+window.addEventListener('pagehide',function(){if(AS_DIRTY)flushDraft()});
 /* Only the bank statement must be the bank app's PDF (one file holds all 6 months, and it can be read automatically). */
 function pdfOnly(k){return k==='bank'}
 async function isPdf(f){if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf')return false;try{var b=new Uint8Array(await f.slice(0,5).arrayBuffer());return String.fromCharCode.apply(null,b)==='%PDF-'}catch(e){return false}}
