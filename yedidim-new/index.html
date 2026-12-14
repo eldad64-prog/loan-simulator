@@ -756,6 +756,17 @@ function simRun(){
   var d=pts.map(function(v,i){return (i?'L':'M')+(W-i/m*W).toFixed(1)+','+(H-v/mx*H).toFixed(1)}).join(' ');
   $('simG').innerHTML='<defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7B73F0" stop-opacity=".55"/><stop offset="1" stop-color="#7B73F0" stop-opacity=".05"/></linearGradient></defs><path d="'+d+' L0,'+H+' L'+W+','+H+' Z" fill="url(#gA)"/><line x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'" stroke="var(--muted)" stroke-dasharray="3 3"/><path d="'+d+'" fill="none" stroke="var(--jade)" stroke-width="2.5"/><text x="'+(W-2)+'" y="'+(y0-4)+'" font-size="9" fill="var(--muted)">היום</text>';
 }
+/* entry requests from agents who opened their book link without email (14.12). Approve = that phone gets the agent's books (all of one grp). */
+var AGREQ={at:0,list:[]};
+async function agReqLoad(){try{var r=await cloud.sb.from('ag_requests').select('id,code,note,created_at').eq('status','wait').order('created_at');if(r.error)return;
+  var a=await cloud.sb.from('ag_agents').select('id,name,code,grp');var ags=a.data||[];
+  var list=(r.data||[]).map(function(x){var ag=ags.filter(function(g){return g.code===x.code})[0];var books=ag?ags.filter(function(g){return g.id===ag.id||(ag.grp&&g.grp===ag.grp)}).map(function(g){return g.name}):[];return {id:x.id,note:x.note,at:x.created_at,books:books}});
+  var ch=JSON.stringify(list)!==JSON.stringify(AGREQ.list);AGREQ.list=list;if(ch&&route.v==='home')renderHome()}catch(e){}}
+setInterval(function(){if(route.v==='home'&&cloud.user&&!DRY&&document.visibilityState==='visible')agReqLoad()},30000);
+function agReqHtml(){return AGREQ.list.map(function(x){var m=Math.max(0,Math.round((Date.now()-new Date(x.at))/60000));
+  return '<div class="card" style="border:2px solid var(--gold,#F2B134);margin-bottom:12px"><b style="font-size:17px">🔔 בקשת כניסה לספר הסוכן</b><div style="margin:6px 0 10px;line-height:1.6">'+esc(x.note||'בלי שם')+' מבקש/ת לפתוח: <b>'+esc(x.books.join(' + ')||'?')+'</b><br><small>'+(m<60?'לפני '+m+' דק׳':'לפני '+Math.round(m/60)+' שע׳')+'</small></div><div class="acts"><button class="btn pri" onclick="agReqOk(\''+x.id+'\')">✅ אשר</button><button class="btn sec2" onclick="agReqNo(\''+x.id+'\')">✖ דחה</button></div></div>'}).join('')}
+async function agReqOk(id){var r=await cloud.sb.rpc('ag_approve',{r:id});if(r.error){toast('שגיאה: '+r.error.message);return}toast('אושר. הספר ייפתח אצלה תוך כמה שניות');AGREQ.list=AGREQ.list.filter(function(x){return x.id!==id});renderHome()}
+async function agReqNo(id){var r=await cloud.sb.from('ag_requests').update({status:'no'}).eq('id',id);if(r.error){toast('שגיאה: '+r.error.message);return}toast('הבקשה נדחתה');AGREQ.list=AGREQ.list.filter(function(x){return x.id!==id});renderHome()}
 function renderHome(){
   var list=D.people.map(function(p){return {p:p,t:personStats(p.id)}}).filter(function(x){return x.t.n>0});
   list.sort(function(a,b){return b.t.arrears-a.t.arrears||b.t.principal-a.t.principal});
@@ -774,6 +785,7 @@ function renderHome(){
   var pend=LD.loaded?LD.apps.filter(function(a){return a.submitted_at&&!a.decision}).length:0;
   if(pend)h+='<button class="pendb" onclick="go(\'leads\')"><b>'+(pend===1?'לקוח אחד ממתין':pend+' לקוחות ממתינים')+' להחלטה</b><span>‹</span></button>';
   if(!LD.loaded&&cloud.user&&!renderHome.busy){renderHome.busy=true;leadsLoad().then(function(){renderHome.busy=false;if(route.v==='home')renderHome()})}
+  h+=agReqHtml();if(cloud.user&&!DRY&&Date.now()-AGREQ.at>30000){AGREQ.at=Date.now();agReqLoad()}
   /* one raised button per agent (replaces the repayment table and the per-person cards) */
   var today=new Date().getDate();
   var all=D.people.map(function(p){return {p:p,t:personStats(p.id)}}); /* new agents without loans show too */
