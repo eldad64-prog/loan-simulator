@@ -828,7 +828,6 @@ function vSum(){
   var t=monthNums(B,SUM_M),b=bookNums(B),cur=SUM_M===TODAY.slice(0,7),pc=t.expect?Math.min(100,Math.round(t.got/t.expect*100)):0;
   var prevM=mkDate(+SUM_M.slice(0,4),+SUM_M.slice(5,7)-2,1).slice(0,7),nextM=mkDate(+SUM_M.slice(0,4),+SUM_M.slice(5,7),1).slice(0,7);
   var h='<div class="top"><div class="k">สรุป</div>'+syncTag()+'</div><div class="mnav"><button onclick="SUM_M=\''+nextM+'\';render()" '+(cur?'disabled style="opacity:.3"':'')+' aria-label="เดือนถัดไป">‹</button><h1 style="margin:0">'+thMon(SUM_M)+(cur?' (ถึงวันนี้)':'')+'</h1><button onclick="SUM_M=\''+prevM+'\';render()" aria-label="เดือนก่อน">›</button></div>';
-  if(B.eldad&&B.eldad.loans&&B.eldad.loans.length)h+='<div class="card"><h2>'+(LANG==='he'?'ההלוואות מאלדד':'เงินกู้จากเอลดาด')+'</h2>'+eldCards()+'</div>';
   h+='<div class="hero"><span>รับแล้ว'+(cur?'เดือนนี้':'ในเดือน')+'</span><b>'+money(t.got)+'</b><div class="bar"><i style="width:'+pc+'%"></i></div><small>จากที่ควรได้'+(cur?'ถึงวันนี้':'ทั้งเดือน')+' '+money(t.expect)+'</small></div>';
   h+='<div class="pm"><div>เงินสด<b>'+money(t.cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(t.tr)+'</b></div></div>';
   var rh=rhythm(SUM_M);
@@ -841,12 +840,12 @@ function vSum(){
 /* every live borrower in one table: principal, fee (daily = for the round, monthly = a month), what is missing */
 function borTable(){var L=B.loans.filter(loanLive).map(function(l){return stat(B,l)});if(!L.length)return '';
   L.sort(function(a,b){return (b.arrears-a.arrears)||(a.l.type<b.l.type?-1:a.l.type>b.l.type?1:0)||(nmL(a.l)<nmL(b.l)?-1:1)});
-  var fee=function(s){return s.l.type==='d'?(+s.l.principal||0)*(+s.l.rate||0)/100:s.fee},t={p:0,f:0,a:0,o:0};
-  var rows=L.map(function(s){var l=s.l,late=s.arrears>0.5;t.p+=+l.principal||0;t.f+=fee(s);t.a+=s.arrears;t.o+=s.principalOut;
+  var fee=function(s){return s.l.type==='d'?(+s.l.principal||0)*(+s.l.rate||0)/100:s.fee},t={p:0,f:0,a:0,o:0,g:0,gs:0};
+  var rows=L.map(function(s){var l=s.l,late=s.arrears>0.5;t.p+=+l.principal||0;t.f+=fee(s);var sh=agShareOf(l);if(sh!=null){t.g+=fee(s)*sh/100;t.gs=1}t.a+=s.arrears;t.o+=s.principalOut;
     return '<button class="bt3'+(late?' late':'')+'" onclick="go(\'card\',\''+l.id+'\')"><span class="b3n"><i class="b3a'+(l.type==='m'?' m':'')+'">'+esc(letter(nmL(l)))+'</i><span><b>'+esc(nmL(l))+'</b>'+(isNewL(l)?'<span class="newb">🆕 ใหม่</span>':'')+'<small>'+(l.type==='d'?'รายวัน · ต่อรอบ':'รายเดือน · ต่อเดือน')+'</small></span></span>'+
       '<span class="b3v"><span class="c p"><small>เงินต้น</small>'+money(l.principal)+'</span><span class="c f"><small>ค่าธรรมเนียม</small>'+money(fee(s))+'</span><span class="c '+(late?'d':'ok')+'"><small>ค้าง</small>'+(late?money(s.arrears):'✓')+'</span></span></button>'}).join('');
   var rs=reservedOf(B);
-  return '<h2 style="margin-top:6px">ลูกหนี้ทุกคน ('+L.length+')</h2><div class="b3tot"><div><small>เงินต้น</small><b>'+money(t.p)+'</b></div><div><small>ค่าธรรมเนียม</small><b>'+money(t.f)+'</b></div><div class="'+(t.a>0.5?'d':'')+'"><small>ค้าง</small><b>'+money(t.a)+'</b></div>'+(t.p-t.o>0.5?'<div class="b3sub">คืนแล้ว '+money(t.p-t.o)+' · เหลือข้างนอก '+money(t.o)+'</div>':'')+'</div>'+
+  return '<h2 style="margin-top:6px">ลูกหนี้ทุกคน ('+L.length+')</h2><div class="b3tot" style="grid-template-columns:1fr"><div><small>'+(LANG==='he'?'מגיע לסוכן מהעמלות':'ส่วนของตัวแทนจากค่าธรรมเนียม')+'</small><b>'+(t.gs?money(t.g):'—')+'</b></div></div>'+
     (rs>0.5?'<div class="b3res">เก็บไว้ให้ลูกหนี้ใหม่ <b>'+money(rs)+'</b></div>':'')+rows+'<div class="k" style="margin:2px 0 14px">กดที่ชื่อเพื่อเปิด</div>'}/* current cycle: principal, fee expected / collected, agent's share expected / collected.
    daily = this 24-day round; monthly = the coming (or today's) due. Unpaid money lowers the share in proportion. */
 function cycNums(B){
