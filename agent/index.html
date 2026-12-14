@@ -399,7 +399,7 @@ function viewAs(id){var a=ADM.agents.filter(function(x){return x.id===id})[0];if
   cloud.admin=false;route={v:'today'};closeSheet();render();window.scrollTo(0,0);
   if(HUB&&HUBV){var hv=HUBV;HUBV=null;hubGo(hv)}}
 function ydBack(){try{if(window.parent!==window&&window.parent.agFrameClose)return window.parent.agFrameClose()}catch(e){}history.back()}
-function exitView(){if(FROM_YD)return ydBack();VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
+function exitView(){if(FROM_YD)return ydBack();try{history.replaceState(null,'',location.pathname)}catch(e){}VIEW=null;cloud.admin=true;ADM.sel=null;renderAdmin();window.scrollTo(0,0)}
 /* manager edits the agent's book (allowed since 10.12): same check as the agent's own save, so two devices never overwrite each other */
 async function viewPush(){var id=VIEW.id,base=(ADM.rev&&ADM.rev[id])||0;cloud.state='busy';
   var chk=await cloud.sb.from('ag_state').select('data,rev').eq('agent_id',id).maybeSingle();
@@ -1138,7 +1138,8 @@ function start(){
   document.body.className=LANG==='he'?'he':'';document.documentElement.lang=LANG;
   var P=new URLSearchParams(location.search);WANT_SEL=P.get('a');FROM_YD=P.get('from')==='yd';YD_P=P.get('p');EMB=P.get('embed')==='inline';HUB=P.get('hub')==='1';HUBV=P.get('v');PREVQ=P.get('prev')==='1';
   var q=P.get('c');if(q){lsSet('ag1.code',q)}
-  if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname);
+  /* the invite code stays in the address, so a refresh opens the same book again (14.12: Eldad's refresh fell to the agents list) */
+  if(q||WANT_SEL||FROM_YD)history.replaceState(null,'',location.pathname+(q&&!WANT_SEL&&!FROM_YD?'?c='+encodeURIComponent(q):''));
   if(window.AG_TEST){B=window.AG_TEST.book;cloud.agent={id:'test'};cloud.admin=!!window.AG_TEST.admin;if(cloud.admin){ADM=window.AG_TEST.adm;ADM.sel=window.AG_TEST.sel||null}route=window.AG_TEST.route||route;F=window.AG_TEST.F||F;render();if(window.AG_TEST.after)window.AG_TEST.after();return}
   if(!window.supabase){$('app').innerHTML='<div class="gate"><h1>ไม่มีอินเทอร์เน็ต</h1><p>ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</p></div>';return}
   if(FROM_YD){try{var pd=window.parent!==window&&window.parent.agDemoBook?window.parent.agDemoBook(WANT_SEL):null;if(pd){ADM={agents:[pd.agent],books:{},sel:null,rev:{}};ADM.books[pd.agent.id]=pd.B;viewAs(pd.agent.id);VIEW.demo=true;return}}catch(e){}}
