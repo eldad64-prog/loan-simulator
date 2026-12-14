@@ -72,6 +72,7 @@ h2{font-size:16px;margin:0 0 8px}
 .calm{font-weight:700;font-size:15px;margin:12px 0 4px}
 .calnow{background:#FFF6D6;border:2px solid var(--gold);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:15px}
 .calnow b{font-size:18px}
+.eln{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;color:var(--ink)}.elh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.elh b{font-size:24px}.elh span{font-size:13px;color:var(--mu);text-align:end}.elt{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.elt span{background:#EEF1F4;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700}.elt span.pay{background:#E6E4FB;color:#3D35A8}.elt span.acc{background:var(--bs);color:var(--blue)}.els{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.els div{border-radius:12px;padding:8px;text-align:center;background:#F2F3F5}.els span{display:block;font-size:12px;color:var(--mu)}.els b{font-size:16px}.els .me{background:#E6E4FB}.els .me b{color:#3D35A8}.els .ag{background:#FBEFC8}.els .ag b{color:#7A5000}.eld{font-size:13px;color:var(--mu);margin-top:8px}
 .agsp{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}.agbar{height:12px;border-radius:99px;background:var(--gold);overflow:hidden;margin:6px 0 8px}.agbar i{display:block;height:100%;background:var(--jade2)}.agr{display:flex;justify-content:space-between;font-size:15px;margin:3px 0}.agr .agv{color:var(--jade)}
 .lg{font-size:11.5px;color:var(--mu);margin-top:8px;line-height:1.5}
 .debt{background:var(--rs);color:var(--red);border-radius:14px;padding:10px 12px;font-weight:700;margin-bottom:12px}
@@ -611,9 +612,21 @@ function itemToday(s,isDone){var l=s.l,sub;
 }
 /* ---- the yellow card on top of the daily screen: the money from Eldad (a copy Yedidim keeps up to date in B.eldad).
    Not shown inside Yedidim's own agent page, which has the real card. ---- */
+/* Eldad's loans to this agent, drawn like Yedidim's loan cards (amount, terms, fee split). Data: the copy Yedidim keeps in B.eldad. */
+function eldShare(x){return x.share!=null?+x.share:(x.fee>0?Math.round(x.ag/x.fee*1000)/10:0)}
+function eldCards(){var e=B.eldad;if(!e||!e.loans||!e.loans.length)return '';var he=LANG==='he',h='';
+  e.loans.forEach(function(x,i){
+    h+='<div class="eln"><div class="elh"><b>'+money(x.p)+'</b><span>'+(he?'הלוואה ':'เงินกู้ที่ ')+(i+1)+(he&&x.ref?'<br>'+esc(x.ref):'')+'</span></div>';
+    if(x.mode==='free'){h+='<div class="elt"><span class="pay">'+(he?'חוב בלי עמלה':'หนี้ไม่มีค่าธรรมเนียม')+'</span></div></div>';return}
+    h+='<div class="elt"><span class="'+x.mode+'">'+(x.mode==='acc'?(he?'בצבירה':'สะสม'):(he?'תשלום כל חודש':'จ่ายทุกเดือน'))+'</span><span>'+(+x.rate)+'% '+(he?'לחודש':'ต่อเดือน')+'</span>'+(x.mode==='acc'?'':'<span>'+eldShare(x)+'% '+(he?'לסוכן':'ของตัวแทน')+'</span>')+(x.term?'<span>'+x.term+(he?' חודשים':' เดือน')+'</span>':'')+'</div>';
+    if(x.mode==='acc')h+='<div class="els" style="grid-template-columns:1fr 1fr"><div class="t"><span>'+(he?'עמלה בחודש':'ค่าธรรมเนียมต่อเดือน')+'</span><b>'+money(x.fee)+'</b></div><div class="me"><span>'+(he?'כולה נוספת לקרן':'บวกเข้าเงินต้นทั้งหมด')+'</span><b>'+money(x.fee)+'</b></div></div>';
+    else h+='<div class="els"><div class="t"><span>'+(he?'עמלה בחודש':'ค่าธรรมเนียมต่อเดือน')+'</span><b>'+money(x.fee)+'</b></div><div class="me"><span>'+(he?'לאלדד':'ส่งเอลดาด')+'</span><b>'+money(x.me)+'</b></div><div class="ag"><span>'+(he?'לסוכן':'ของตัวแทน')+'</span><b>'+money(x.ag)+'</b></div></div>';
+    if(x.mode==='pay'&&x.day)h+='<div class="eld">📅 '+(he?'מועד תשלום: '+x.day+' לכל חודש':'ส่งเอลดาดทุกวันที่ '+x.day)+'</div>';
+    h+='</div>'});
+  return h}
 function ycard(){var e=B.eldad;if(!ycOn())return '';var out=bookNums(B).out,idle=Math.max(0,(+e.principal||0)-out-reservedOf(B));
   var h='<div class="yc"><div class="yh"><b>🔒 เงินจากเอลดาด</b><span>กำหนดโดยเอลดาดเท่านั้น</span><button class="ywide" onclick="wideT()">'+(isWide()?'📱 จอแคบ':'🖥 ขยายจอ')+'</button></div><div class="ybig"><span>เงินต้นจากเอลดาดตอนนี้</span><b>'+money(e.principal)+'</b></div>';
-  e.loans.forEach(function(x){var line=x.mode==='free'?'หนี้ไม่มีค่าธรรมเนียม · '+money(x.p):x.mode==='acc'?money(x.p)+' · สะสม '+(+x.rate)+'%':money(x.p)+' · ค่าธรรมเนียม '+(+x.rate)+'% ต่อเดือน = '+money(x.fee)+'<br>ส่วนของตัวแทน '+money(x.ag)+' · ส่งเอลดาด '+money(x.me)+(x.day?' · ทุกวันที่ '+x.day:'');h+='<div class="yrow">'+line+'</div>'});
+  h+=eldCards();
   h+='<div class="ymon"><div><span>ปล่อยอยู่</span><b>'+money(out)+'</b></div><div class="'+(idle>0.5?'idle':'')+'"><span>💤 เงินที่ยังไม่ได้ใช้</span><b>'+money(idle)+'</b></div></div>';
   if(e.me>0.5)h+='<div class="ysum"><span>ส่งเอลดาดเดือนนี้</span><b>'+money(e.me)+'</b>'+(e.recv>0.5?'<small>รับแล้ว '+money(e.recv)+'</small>':'')+'</div>';
   if(e.arrears>0.5)h+='<div class="yarr">ค้างส่งเอลดาดจากเดือนก่อน '+money(e.arrears)+'</div>';
@@ -815,6 +828,7 @@ function vSum(){
   var t=monthNums(B,SUM_M),b=bookNums(B),cur=SUM_M===TODAY.slice(0,7),pc=t.expect?Math.min(100,Math.round(t.got/t.expect*100)):0;
   var prevM=mkDate(+SUM_M.slice(0,4),+SUM_M.slice(5,7)-2,1).slice(0,7),nextM=mkDate(+SUM_M.slice(0,4),+SUM_M.slice(5,7),1).slice(0,7);
   var h='<div class="top"><div class="k">สรุป</div>'+syncTag()+'</div><div class="mnav"><button onclick="SUM_M=\''+nextM+'\';render()" '+(cur?'disabled style="opacity:.3"':'')+' aria-label="เดือนถัดไป">‹</button><h1 style="margin:0">'+thMon(SUM_M)+(cur?' (ถึงวันนี้)':'')+'</h1><button onclick="SUM_M=\''+prevM+'\';render()" aria-label="เดือนก่อน">›</button></div>';
+  if(B.eldad&&B.eldad.loans&&B.eldad.loans.length)h+='<div class="card"><h2>'+(LANG==='he'?'ההלוואות מאלדד':'เงินกู้จากเอลดาด')+'</h2>'+eldCards()+'</div>';
   h+='<div class="hero"><span>รับแล้ว'+(cur?'เดือนนี้':'ในเดือน')+'</span><b>'+money(t.got)+'</b><div class="bar"><i style="width:'+pc+'%"></i></div><small>จากที่ควรได้'+(cur?'ถึงวันนี้':'ทั้งเดือน')+' '+money(t.expect)+'</small></div>';
   h+='<div class="pm"><div>เงินสด<b>'+money(t.cash)+'</b></div><div>โอนเข้าบัญชี<b>'+money(t.tr)+'</b></div></div>';
   var rh=rhythm(SUM_M);
