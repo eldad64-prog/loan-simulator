@@ -2134,7 +2134,7 @@ function agRealize(pid,i){var e=(agPopup.ev||[])[i],p=person(pid);if(!e)return;
 /* the yellow card is also shown inside the agent's own book (the agent cannot read Yedidim).
    A copy of its numbers is kept in the book (B.eldad) and refreshed whenever Eldad opens the agent page and something changed. */
 function agSnap(pid){var t=personStats(pid);return {principal:Math.round(t.principal),me:Math.round(t.me),recv:Math.round(t.recv),arrears:Math.round(t.arrears),
-  loans:loansOf(pid).map(function(l){var c=calcLoan(l),per=c.per;return {p:Math.round(c.principal),mode:l.free?'free':per.mode,rate:Math.round((+per.rate||0)*100)/100,fee:Math.round(c.cur.fee||0),ag:Math.round(c.cur.ag||0),me:Math.round(c.cur.me||0),day:l.payDay||null}})}}
+  loans:loansOf(pid).map(function(l){var c=calcLoan(l),per=c.per;return {p:Math.round(c.principal),mode:l.free?'free':per.mode,rate:Math.round((+per.rate||0)*100)/100,fee:Math.round(c.cur.fee||0),ag:Math.round(c.cur.ag||0),me:Math.round(c.cur.me||0),day:l.payDay||null,share:+per.share||0,term:l.term||null,ref:l.clientRef||null}})}}
 async function agSnapSync(pid){var p=person(pid),bk=p&&p.ag&&AGB[p.ag];if(DRY||!cloud.sb||!cloud.user||!bk||!bk.B||agSnapSync.busy)return;
   var s=agSnap(pid);if(JSON.stringify(bk.B.eldad||null)===JSON.stringify(s))return;agSnapSync.busy=1;
   try{var r=await cloud.sb.from('ag_state').select('data,rev').eq('agent_id',p.ag).maybeSingle();if(r.error)throw r.error;
