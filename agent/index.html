@@ -72,6 +72,7 @@ h2{font-size:16px;margin:0 0 8px}
 .calm{font-weight:700;font-size:15px;margin:12px 0 4px}
 .calnow{background:#FFF6D6;border:2px solid var(--gold);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:15px}
 .calnow b{font-size:18px}
+.mbtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 10px}.mbtop h1{margin:0;font-size:22px}.mbsw{border:0;background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #D3DED7;color:var(--ink)}.mbtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}.mbtabs button{border:0;background:#fff;border-radius:14px;padding:11px 4px;font-weight:700;font-size:14px;box-shadow:0 3px 0 #D3DED7;color:var(--ink)}.mbtabs button.on{background:var(--jade);color:#fff;box-shadow:0 3px 0 #083D2D}.mbbk{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#fff;border-radius:18px;padding:16px;margin:0 0 12px;box-shadow:0 4px 0 #D3DED7;text-align:start;color:var(--ink)}.mbbk i{width:46px;height:46px;flex:none;border-radius:14px;background:var(--jade2);color:var(--gold);display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:800}.mbbk b{font-size:18px;display:block}.mbbk small{font-size:13px;color:var(--mu)}
 .eln{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;color:var(--ink)}.elh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.elh b{font-size:24px}.elh span{font-size:13px;color:var(--mu);text-align:end}.elt{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.elt span{background:#EEF1F4;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700}.elt span.pay{background:#E6E4FB;color:#3D35A8}.elt span.acc{background:var(--bs);color:var(--blue)}.els{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.els div{border-radius:12px;padding:8px;text-align:center;background:#F2F3F5}.els span{display:block;font-size:12px;color:var(--mu)}.els b{font-size:16px}.els .me{background:#E6E4FB}.els .me b{color:#3D35A8}.els .ag{background:#FBEFC8}.els .ag b{color:#7A5000}.eld{font-size:13px;color:var(--mu);margin-top:8px}
 .agsp{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}.agbar{height:12px;border-radius:99px;background:var(--gold);overflow:hidden;margin:6px 0 8px}.agbar i{display:block;height:100%;background:var(--jade2)}.agr{display:flex;justify-content:space-between;font-size:15px;margin:3px 0}.agr .agv{color:var(--jade)}
 .lg{font-size:11.5px;color:var(--mu);margin-top:8px;line-height:1.5}
@@ -426,7 +427,16 @@ function ycOn(){return !!(B.eldad&&B.eldad.loans&&!EMB)}
 /* computer: widen the book (same setting as Yedidim's) */
 function isWide(){return document.documentElement.classList.contains('wide')}
 function wideT(){var on=!isWide();document.documentElement.classList.toggle('wide',on);lsSet('yd2.wide',on?'1':'');render()}
-function only(){if(VIEW)return VIEW.prev?LIMIT[VIEW.id]||null:null;return !cloud.admin&&cloud.agent?LIMIT[cloud.agent.id]||null:null}
+function only(){if(VIEW)return VIEW.prev?LIMIT[VIEW.id]||null:null;if(isMB())return ['today','sum','new'];return !cloud.admin&&cloud.agent?LIMIT[cloud.agent.id]||null:null}
+/* one person with several books (14.12, Bom): picker first, then a book with 3 buttons on top */
+function isMB(){return !VIEW&&!cloud.admin&&!!(cloud.mine&&cloud.mine.length>1)}
+function mbBar(){var o=navTabs(),he=LANG==='he';return '<div class="mbtop"><h1>'+esc(cloud.agent?cloud.agent.name:'')+'</h1><button class="mbsw" onclick="goPick()">⇄ '+(he?'החלפת תיק':'เปลี่ยนสมุด')+'</button></div><div class="mbtabs">'+o.map(function(x){return '<button class="'+(route.v===x[0]?'on':'')+'" onclick="'+(x[0]==='new'?'openLoan()':'go(\''+x[0]+'\')')+'">'+x[1]+' '+x[2]+'</button>'}).join('')+'</div>'}
+function vPick(){var he=LANG==='he',h='<div class="gate" style="text-align:start"><div style="text-align:end;margin-bottom:8px">'+langBtn()+'</div><h1>สมุดลูกหนี้</h1><p>'+(he?'בחר תיק לפתיחה':'เลือกสมุดที่ต้องการเปิด')+'</p>';
+  cloud.mine.forEach(function(a){var st=(cloud.mineSt||{})[a.id],n=0,p=0;if(st){(st.loans||[]).forEach(function(l){if(!l.closed){n++;p+=+l.principal||0}})}
+    h+='<button class="mbbk" onclick="pickBook(\''+a.id+'\')"><i>'+esc(letter(a.name))+'</i><span><b>'+esc(a.name)+'</b><small>'+(st?(he?n+' לווים · קרן ':'ลูกหนี้ '+n+' คน · เงินต้น ')+money(p):'…')+'</small></span></button>'});
+  return h+'</div>'}
+function goPick(){route={v:'pick'};render()}
+async function pickBook(id){var a=cloud.mine.filter(function(x){return x.id===id})[0];if(!a)return;cloud.agent=a;lsSet('ag1.last',id);B={rev:0,loans:[],pays:[]};var cached=lsGet(cacheKey());if(cached){try{B=JSON.parse(cached)}catch(e){}}DAYSEL=null;route={v:'today'};render();await pull()}
 function go(v,id){var o=only();if(o&&(v==='list'||v==='sum')&&o.indexOf(v)<0)v='today';route={v:v,id:id};closeSheet();render();window.scrollTo(0,0)}
 /* ---- Thai / Hebrew switch: screens are written in Thai; in Hebrew mode every Thai phrase on screen is swapped by this table.
    Borrower names stay as typed. WhatsApp texts to borrowers stay in Thai. ---- */
@@ -519,11 +529,13 @@ function waNum(p){var d=String(p||'').replace(/\D/g,'');if(!d)return '';if(d.cha
 function render(){
   if(cloud.admin)return renderAdmin();
   var nav=$('nav'),o=only(),tabs=navTabs();
-  if(o&&(route.v==='list'||route.v==='sum'))route={v:'today'};
+  if(o&&(route.v==='list'||route.v==='sum')&&o.indexOf(route.v)<0)route={v:'today'};
   nav.hidden=HUB||(route.v==='today'&&!DAYSEL&&ycOn()); /* on the daily screen the buttons sit under the yellow card */
   nav.style.gridTemplateColumns='repeat('+tabs.length+',1fr)';
   nav.innerHTML=tabs.map(function(t){return '<button class="'+(route.v===t[0]||(route.v==='card'&&t[0]==='list')?'on':'')+'" onclick="'+(t[0]==='new'?'openLoan()':'go(\''+t[0]+'\')')+'"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join('');
-  var h=(VIEW?vBar():'')+(route.v==='list'?vList():route.v==='card'?vCard(route.id):route.v==='sum'?vSum():vToday());
+  if(route.v==='pick'&&isMB()){nav.hidden=true;$('app').innerHTML=vPick();return}
+  if(isMB())nav.hidden=true;
+  var h=(VIEW?vBar():'')+(isMB()?mbBar():'')+(route.v==='list'?vList():route.v==='card'?vCard(route.id):route.v==='sum'?vSum():vToday());
   var oldW={};document.querySelectorAll('.bar i').forEach(function(e,i){oldW[i]=e.style.width});
   $('app').innerHTML=h;
   // progress bars grow from where they were (or from zero on a new screen)
@@ -631,7 +643,7 @@ function ycard(){var e=B.eldad;if(!ycOn())return '';var out=bookNums(B).out,idle
   if(e.me>0.5)h+='<div class="ysum"><span>ส่งเอลดาดเดือนนี้</span><b>'+money(e.me)+'</b>'+(e.recv>0.5?'<small>รับแล้ว '+money(e.recv)+'</small>':'')+'</div>';
   if(e.arrears>0.5)h+='<div class="yarr">ค้างส่งเอลดาดจากเดือนก่อน '+money(e.arrears)+'</div>';
   h+='</div>';
-  if(!DAYSEL)h+='<div class="ydoors" style="grid-template-columns:repeat('+navTabs().length+',minmax(0,1fr))">'+navTabs().map(function(x){return '<button class="ydoor'+(route.v===x[0]?' on':'')+'" onclick="'+(x[0]==='new'?'openLoan()':'go(\''+x[0]+'\')')+'"><i>'+x[1]+'</i>'+x[2]+'</button>'}).join('')+'</div>';
+  if(!DAYSEL&&!isMB())h+='<div class="ydoors" style="grid-template-columns:repeat('+navTabs().length+',minmax(0,1fr))">'+navTabs().map(function(x){return '<button class="ydoor'+(route.v===x[0]?' on':'')+'" onclick="'+(x[0]==='new'?'openLoan()':'go(\''+x[0]+'\')')+'"><i>'+x[1]+'</i>'+x[2]+'</button>'}).join('')+'</div>';
   return h}
 /* ---- what the borrower pays today: this month only / with the debt that piled up / the whole loan (monthly).
    Payments made this way carry a group id (g), so tapping the same button again removes all of them. ---- */
@@ -1063,9 +1075,11 @@ async function afterLogin(){
   var code=lsGet('ag1.code');
   if(code){var c=await cloud.sb.rpc('ag_claim',{c:code});try{localStorage.removeItem('ag1.code')}catch(e){}
     if(c.error&&!/bad code/.test(c.error.message))return gate('เกิดข้อผิดพลาด: '+esc(c.error.message))}
-  var a=await cloud.sb.from('ag_agents').select('*').eq('user_id',cloud.user.id).maybeSingle();
+  var am=await cloud.sb.from('ag_agents').select('*').eq('user_id',cloud.user.id).order('created_at');var a={data:(am.data||[])[0]||null};
   if(!a.data){$('app').innerHTML='<div class="gate"><div class="logo">!</div><h1>ยังไม่มีสิทธิ์เข้าใช้</h1><p>อีเมลนี้ยังไม่ได้รับเชิญ<br>ขอลิงก์เชิญจากผู้จัดการ แล้วเปิดลิงก์นั้นอีกครั้ง</p><button class="btn ghost" onclick="signOut()">ออกจากระบบ</button></div>';return}
-  cloud.agent=a.data;var cached=lsGet(cacheKey());if(cached){try{B=JSON.parse(cached)}catch(e){}}
+  cloud.mine=am.data;cloud.agent=a.data;
+  if(cloud.mine.length>1){route={v:'pick'};render();var ms=await cloud.sb.from('ag_state').select('agent_id,data').in('agent_id',cloud.mine.map(function(x){return x.id}));cloud.mineSt={};(ms.data||[]).forEach(function(r){cloud.mineSt[r.agent_id]=r.data});if(route.v==='pick')render();return}
+  var cached=lsGet(cacheKey());if(cached){try{B=JSON.parse(cached)}catch(e){}}
   render();await pull();
 }
 async function pull(){
