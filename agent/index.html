@@ -1059,9 +1059,26 @@ async function adminLoad(){
 var CLOUD_URL='https://ayqzwlvgxupbxhvrnrke.supabase.co';
 var CLOUD_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5cXp3bHZneHVwYnhodnJucmtlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMTQxNzksImV4cCI6MjEwNjU5MDE3OX0.jtWagMsm0w4DVQ9ZGO43y9myP3yOcUpN3au-gpuvdQg'; /* public anon key: tables are locked per agent */
 function gate(msg){
+  if(!msg&&lsGet('ag1.code')&&!window._mailGate)return reqGate();
   $('nav').hidden=true;
-  $('app').innerHTML='<div class="gate"><div style="text-align:end;margin-bottom:8px">'+langBtn()+'</div><div class="logo">฿</div><h1>สมุดลูกหนี้</h1><p>'+(msg||'ใส่อีเมลของคุณ เราจะส่งลิงก์เข้าใช้ไปให้<br>เปิดลิงก์บนโทรศัพท์เครื่องนี้')+'</p><div class="err" id="fErr"></div><div class="fl"><label for="gMail">อีเมล</label><input id="gMail" type="email" inputmode="email" autocomplete="email" style="direction:ltr;text-align:left"></div><button class="btn" id="gBtn" onclick="sendLink()">ส่งลิงก์เข้าใช้</button></div>';
+  $('app').innerHTML='<div class="gate"><div style="text-align:end;margin-bottom:8px">'+langBtn()+'</div><div class="logo">฿</div><h1>สมุดลูกหนี้</h1><p>'+(msg||'ใส่อีเมลของคุณ เราจะส่งลิงก์เข้าใช้ไปให้<br>เปิดลิงก์บนโทรศัพท์เครื่องนี้')+'</p><div class="err" id="fErr"></div><div class="fl"><label for="gMail">อีเมล</label><input id="gMail" type="email" inputmode="email" autocomplete="email" style="direction:ltr;text-align:left"></div><button class="btn" id="gBtn" onclick="sendLink()">ส่งลิงก์เข้าใช้</button>'+(lsGet('ag1.code')?'<button class="btn ghost" onclick="window._mailGate=false;reqGate()">ขอเข้าใช้โดยไม่ใช้อีเมล</button>':'')+'</div>';
 }
+/* entry without email (14.12): the invite link signs in anonymously and sends a request; Eldad approves it in Yedidim */
+function reqGate(err){$('nav').hidden=true;
+  $('app').innerHTML='<div class="gate"><div style="text-align:end;margin-bottom:8px">'+langBtn()+'</div><div class="logo">฿</div><h1>สมุดลูกหนี้</h1><p>ส่งคำขอเข้าใช้ถึงเอลดาด<br>เมื่อเอลดาดอนุมัติ สมุดจะเปิดในโทรศัพท์เครื่องนี้</p><div class="err" id="fErr">'+esc(err||'')+'</div><div class="fl"><label for="gName">ชื่อของคุณ</label><input id="gName" autocomplete="name" value="'+esc(lsGet('ag1.reqname')||'')+'"></div><button class="btn" id="gBtn" onclick="reqSend()">ส่งคำขอเข้าใช้</button><button class="btn ghost" onclick="window._mailGate=true;gate()">เข้าด้วยอีเมล</button></div>'}
+async function reqSend(){var n=($('gName').value||'').trim();if(!n){$('fErr').textContent='ใส่ชื่อของคุณ';return}
+  lsSet('ag1.reqname',n);$('gBtn').disabled=true;$('gBtn').textContent='กำลังส่ง…';
+  var r=await cloud.sb.auth.signInAnonymously();if(r.error){reqGate('ส่งไม่สำเร็จ: '+r.error.message);return}}
+var REQ_T=null;
+async function reqWait(code){clearTimeout(REQ_T);$('nav').hidden=true;
+  if(!code){$('app').innerHTML='<div class="gate"><div class="logo">!</div><h1>ยังไม่มีสิทธิ์เข้าใช้</h1><p>เปิดลิงก์เชิญจากเอลดาดอีกครั้ง</p></div>';return}
+  var q=await cloud.sb.from('ag_requests').select('id,status').eq('user_id',cloud.user.id).order('created_at',{ascending:false}).limit(1);
+  var last=(q.data||[])[0];
+  if(last&&last.status==='no'&&!window._reqAgain){$('app').innerHTML='<div class="gate"><div class="logo">!</div><h1>คำขอไม่ได้รับอนุมัติ</h1><p>ติดต่อเอลดาด</p><button class="btn" onclick="window._reqAgain=true;reqWait(lsGet(\'ag1.code\'))">ส่งคำขออีกครั้ง</button></div>';return}
+  if(!last||last.status!=='wait'){var ins=await cloud.sb.from('ag_requests').insert({code:code,note:lsGet('ag1.reqname')||''});window._reqAgain=false;
+    if(ins.error){$('app').innerHTML='<div class="gate"><div class="logo">!</div><h1>ส่งคำขอไม่สำเร็จ</h1><p>'+esc(ins.error.message)+'</p><p>เปิดลิงก์เชิญจากเอลดาดอีกครั้ง</p></div>';return}}
+  $('app').innerHTML='<div class="gate"><div class="logo">✓</div><h1>ส่งคำขอแล้ว</h1><p><b>'+esc(lsGet('ag1.reqname')||'')+'</b><br>รอเอลดาดอนุมัติ<br>เมื่ออนุมัติแล้ว หน้านี้จะเปิดสมุดให้เอง</p></div>';
+  var poll=async function(){var a=await cloud.sb.from('ag_agents').select('id').eq('user_id',cloud.user.id).limit(1);if(a.data&&a.data.length){afterLogin();return}REQ_T=setTimeout(poll,5000)};REQ_T=setTimeout(poll,5000)}
 async function sendLink(){var m=($('gMail').value||'').trim();if(!/^\S+@\S+\.\S+$/.test(m))return $('fErr').textContent='อีเมลไม่ถูกต้อง';
   $('gBtn').textContent='กำลังส่ง…';var r=await cloud.sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname}});
   if(r.error){$('fErr').textContent='ส่งไม่สำเร็จ: '+r.error.message;$('gBtn').textContent='ส่งลิงก์เข้าใช้';return}
@@ -1072,10 +1089,12 @@ async function afterLogin(){
   var ad=await cloud.sb.rpc('ag_is_admin');
   if(cloud.ro&&ad.data!==true)return ydFail(ad.error?'שגיאת ענן: '+ad.error.message:'החשבון שאיתו נכנסת לידידים לא מוגדר כמנהל בספרי הסוכנים.');
   if(ad.data===true){cloud.admin=true;$('app').innerHTML='<div class="empty">טוען…</div>';var lc=lsGet('ag1.code');if(lc){PREV_CODE=lc;try{localStorage.removeItem('ag1.code')}catch(e){}}return adminLoad()}
-  var code=lsGet('ag1.code');
-  if(code){var c=await cloud.sb.rpc('ag_claim',{c:code});try{localStorage.removeItem('ag1.code')}catch(e){}
+  var code=lsGet('ag1.code'),anon=!!(cloud.user&&cloud.user.is_anonymous);
+  if(code&&!anon){var c=await cloud.sb.rpc('ag_claim',{c:code});try{localStorage.removeItem('ag1.code')}catch(e){}
     if(c.error&&!/bad code/.test(c.error.message))return gate('เกิดข้อผิดพลาด: '+esc(c.error.message))}
   var am=await cloud.sb.from('ag_agents').select('*').eq('user_id',cloud.user.id).order('created_at');var a={data:(am.data||[])[0]||null};
+  if(!a.data&&anon)return reqWait(code);
+  if(a.data&&anon){try{localStorage.removeItem('ag1.code')}catch(e){}}
   if(!a.data){$('app').innerHTML='<div class="gate"><div class="logo">!</div><h1>ยังไม่มีสิทธิ์เข้าใช้</h1><p>อีเมลนี้ยังไม่ได้รับเชิญ<br>ขอลิงก์เชิญจากผู้จัดการ แล้วเปิดลิงก์นั้นอีกครั้ง</p><button class="btn ghost" onclick="signOut()">ออกจากระบบ</button></div>';return}
   cloud.mine=am.data;cloud.agent=a.data;
   if(cloud.mine.length>1){route={v:'pick'};render();var ms=await cloud.sb.from('ag_state').select('agent_id,data').in('agent_id',cloud.mine.map(function(x){return x.id}));cloud.mineSt={};(ms.data||[]).forEach(function(r){cloud.mineSt[r.agent_id]=r.data});if(route.v==='pick')render();return}
