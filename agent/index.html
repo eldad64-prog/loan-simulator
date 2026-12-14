@@ -72,6 +72,7 @@ h2{font-size:16px;margin:0 0 8px}
 .calm{font-weight:700;font-size:15px;margin:12px 0 4px}
 .calnow{background:#FFF6D6;border:2px solid var(--gold);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:15px}
 .calnow b{font-size:18px}
+.agsp{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}.agbar{height:12px;border-radius:99px;background:var(--gold);overflow:hidden;margin:6px 0 8px}.agbar i{display:block;height:100%;background:var(--jade2)}.agr{display:flex;justify-content:space-between;font-size:15px;margin:3px 0}.agr .agv{color:var(--jade)}
 .lg{font-size:11.5px;color:var(--mu);margin-top:8px;line-height:1.5}
 .debt{background:var(--rs);color:var(--red);border-radius:14px;padding:10px 12px;font-weight:700;margin-bottom:12px}
 .okb{background:var(--js);color:var(--jade);border-radius:14px;padding:10px 12px;font-weight:700;margin-bottom:12px}
@@ -746,6 +747,18 @@ function srcTxt(l){return l.src==='res'?'เงินที่เก็บไว
 function fmtId(n){n=String(n||'').replace(/\D/g,'');return n.length===13?n[0]+'-'+n.slice(1,5)+'-'+n.slice(5,10)+'-'+n.slice(10,12)+'-'+n[12]:esc(n)}
 function idLine(l){return l.idno?'<span class="idn">บัตร <b dir="ltr">'+fmtId(l.idno)+'</b></span>':'<span class="idn no">ยังไม่มีเลขบัตร</span>'}
 /* Daily loan: "today = day X of N" box + a calendar log (weeks Sun–Sat, one block per month); each cell shows the date and the day number in the round. */
+/* Agent's part of this borrower's fee, taken from Eldad's loans in Yedidim (copy in B.eldad): the loan with the same rate, else the biggest one.
+   Falls back to the book's own share (Summary tab) when Yedidim has no paying loan. */
+function agShareOf(l){var e=B.eldad,ls=((e&&e.loans)||[]).filter(function(x){return x.mode==='pay'&&x.fee>0});
+  if(ls.length){var m=ls.filter(function(x){return +x.rate===+l.rate})[0]||ls.slice().sort(function(a,b){return b.p-a.p})[0];return Math.round(m.ag/m.fee*1000)/10}
+  return +B.share>0?+B.share:null}
+function agSplit(l,s){var sh=agShareOf(l);if(sh==null)return '';var he=LANG==='he',d=l.type==='d',r=+l.rate||0,fee=d?(+l.principal||0)*r/100:(s.fee||0),ag=fee*sh/100;
+  var h='<div class="agsp"><div class="k">'+(he?'מהעמלה של '+money(fee)+(d?' בכל הסבב':' בכל חודש'):'จากค่าธรรมเนียม '+money(fee)+(d?' ทั้งรอบ':' ทุกเดือน'))+'</div>'+
+    '<div class="agbar"><i style="width:'+sh+'%"></i></div>'+
+    '<div class="agr"><span>'+(he?'לסוכן':'ตัวแทน')+' ('+sh+'%)</span><b class="agv">'+money(ag)+'</b></div><div class="agr"><span>'+(he?'לאלדד':'เอลดาด')+'</span><b>'+money(fee-ag)+'</b></div>';
+  if(d){var got=0;s.ps.forEach(function(p){if(p.m!=='x'&&s.days.indexOf(p.for)>=0)got+=+p.amount||0});var gf=got*r/(100+r);
+    h+='<div class="k" style="margin-top:6px">'+(he?'עד היום התקבלו '+money(gf)+' עמלה · מזה לסוכן '+money(gf*sh/100):'ได้ค่าธรรมเนียมแล้ว '+money(gf)+' · ของตัวแทน '+money(gf*sh/100))+'</div>'}
+  return h+'</div>'}
 function calNow(l,s){var he=LANG==='he',n=ND(l),t;
   if(s.idx)t=(he?'היום ':'วันนี้ ')+thD(TODAY)+' · <b>'+(he?'יום '+s.idx+' מתוך '+n:'วันที่ '+s.idx+' จาก '+n)+'</b><br>'+(he?'נשארו '+(n-s.idx)+' ימים · יום אחרון ':'เหลืออีก '+(n-s.idx)+' วัน · วันสุดท้าย ')+thDY(s.last);
   else if(TODAY<s.days[0])t=(he?'יום 1 מתוך '+n+' יתחיל ב־':'วันที่ 1 จาก '+n+' เริ่ม ')+'<b>'+thDY(s.days[0])+'</b>';
@@ -768,13 +781,13 @@ function vCard(id){
   if(l.type==='d'){
     h+='<div class="card"><div class="g2"><div><span>รอบที่ '+(l.cycle||1)+' · รายวัน '+ND(l)+' วัน</span><b>เงินต้น '+money(l.principal)+'</b></div><div><span>ค่าธรรมเนียม '+(+l.rate)+'%</span><b>ยอดคืน '+money(s.total)+'</b></div>'+
       '<div><span>จ่ายแล้ว</span><b>'+money(s.paid)+'</b></div><div><span>คงเหลือ</span><b>'+money(s.remaining)+'</b></div>'+
-      '<div><span>วันละ</span><b>'+money(s.inst)+'</b></div><div><span>ช่วงจ่าย</span><b>'+thD(s.days[0])+' – '+thD(s.last)+'</b></div></div></div>';
+      '<div><span>วันละ</span><b>'+money(s.inst)+'</b></div><div><span>ช่วงจ่าย</span><b>'+thD(s.days[0])+' – '+thD(s.last)+'</b></div></div>'+agSplit(l,s)+'</div>';
     h+=calNow(l,s)+'<div class="card"><h2>'+(LANG==='he'?'יומן תשלומים':'ปฏิทินการจ่าย')+' · '+ND(l)+' วัน</h2>'+calGrid(l,s)+
       '<div class="lg">'+(LANG==='he'?'המספר הגדול = התאריך · המספר הקטן = יום בסבב':'ตัวเลขใหญ่ = วันที่ในปฏิทิน · ตัวเลขเล็ก = วันที่เท่าไรของรอบ')+'<br>เขียว = เงินสด · น้ำเงิน = โอน · เหลือง = จ่ายไม่ครบ · แดง = ไม่จ่าย · กรอบเหลือง = วันนี้<br>กดที่วันเพื่อแก้ไข</div></div>';
   }else{
     var nd=s.nextDue;
     h+='<div class="card"><div class="g2"><div><span>รายเดือน · จ่ายแค่ค่าธรรมเนียม</span><b>เงินต้น '+money(l.principal)+'</b></div><div><span>ค่าธรรมเนียม '+(+l.rate)+'% ต่อเดือน</span><b>'+money(s.fee)+'</b></div>'+
-      '<div><span>เริ่มกู้</span><b>'+thDY(l.start)+'</b></div><div><span>งวดถัดไป</span><b>'+(nd?thD(nd.date)+' · '+money(nd.amount):'-')+'</b></div></div></div>';
+      '<div><span>เริ่มกู้</span><b>'+thDY(l.start)+'</b></div><div><span>งวดถัดไป</span><b>'+(nd?thD(nd.date)+' · '+money(nd.amount):'-')+'</b></div></div>'+agSplit(l,s)+'</div>';
     var past=s.dues.filter(function(d){return d.date<=TODAY}).slice(-6),left=s.paid,cover={};
     s.dues.filter(function(d){return d.date<=TODAY}).forEach(function(d){if(left+0.5>=d.amount){cover[d.date]='ok';left-=d.amount}else if(left>0.5){cover[d.date]='part';left=0}else cover[d.date]='no'});
     h+='<div class="card"><h2>งวดที่ผ่านมา</h2>'+(past.length?past.reverse().map(function(d){var c=cover[d.date];return '<div class="rowx'+(c==='no'&&d.date<TODAY?' l':'')+'"><b>'+thDY(d.date)+(d.shift?' ('+d.days+' วัน)':'')+'</b><span>'+money(d.amount)+' · '+(c==='ok'?'✓ จ่ายแล้ว':c==='part'?'จ่ายบางส่วน':d.date===TODAY?'วันนี้':'ไม่จ่าย')+'</span></div>'}).join(''):'<div class="k">งวดแรก '+thDY(nd?nd.date:l.start)+'</div>')+'</div>';
