@@ -862,8 +862,8 @@ function mDetail(x,k){var h='<div class="mopen"><div class="mt">פירוט '+mNa
     h+='<div class="mln"><span class="mn">'+nm+(sub?'<small>'+sub+'</small>':'')+'</span><span>'+(r.mode==='acc'?'—':money(r.me))+'</span>'+st+'<span>'+btn+'</span></div>'});
   if(miss>0.5)h+='<div class="msum"><b>סה"כ '+(anyOver?'חסר':'נשאר')+' ב'+mName(k).replace(/\s*\d{4}$/,'')+'</b><b class="'+(anyOver?'mr':'mo')+'">'+money(miss)+'</b></div>';
   return h+'</div>'}
-function payFor(lid,k,amt){openPay(lid);var s=$('fMon');if(s){if(![].some.call(s.options,function(o){return o.value===k})){var o=document.createElement('option');o.value=k;o.textContent=mName(k);s.appendChild(o)}s.value=k}var a=$('fAmt');if(a)a.value=amt;
-  var b=document.querySelector('#fKind button[data-v="fee"]');if(b&&!b.classList.contains('on'))pickOpt(b)}
+function payFor(lid,k,amt){var dl=D.loans.find(function(x){return x.id===lid});if(dl&&dl.daily&&+dl.daily.days>0){var p0=+dl.principal||0,fe=p0*(+periodAt(dl,NOW).rate||0)/100;if(fe>0)amt=Math.round(amt*(p0+fe)/fe)}openPay(lid);var s=$('fMon');if(s){if(![].some.call(s.options,function(o){return o.value===k})){var o=document.createElement('option');o.value=k;o.textContent=mName(k);s.appendChild(o)}s.value=k}var a=$('fAmt');if(a)a.value=amt;
+  var b=document.querySelector('#fKind button[data-v="fee"]');if(b&&!b.classList.contains('on'))pickOpt(b);if(dl&&dl.daily)dPrev(lid)}
 function agTap(el,pid){if(el.classList.contains('tap'))return;el.classList.add('tap');setTimeout(function(){el.classList.remove('tap');go('p',pid)},230)}
 /* ================= person ================= */
 function plainText(l,name,c){
@@ -1147,8 +1147,9 @@ function delPeriod(lid,i){var l=D.loans.find(function(x){return x.id===lid}),ps=
   $('okDel').onclick=function(){l.periods=l.periods.filter(function(x){return x!==rm});closeSheet();save(true);toast('בוטל');render()}}
 
 /* payments */
-function openPay(lid){
+function openPay(lid,manual){
   var l=D.loans.find(function(x){return x.id===lid}),c=calcLoan(l),p=person(l.personId);
+  if(!manual&&l.daily&&+l.daily.days>0)return openPayDaily(l);
   var h='<h2>רישום תשלום</h2><div class="sub">'+esc(p.name)+'. צפוי ממנו החודש: '+money(c.cur.me)+'.</div><div class="err" id="fErr"></div>'+
     '<div class="fl"><label>סוג</label><div class="opts" id="fKind"><button data-v="fee" class="'+(l.free?'':'on')+'" onclick="pickOpt(this)">עמלה<small>החלק שמגיע לך</small></button><button data-v="principal" class="'+(l.free?'on':'')+'" onclick="pickOpt(this)">החזר קרן<small>מקטין את הקרן</small></button><button data-v="waive" onclick="pickOpt(this)">ויתור<small>נחשב שולם, בלי כסף</small></button></div></div>'+
     '<div class="two"><div class="fl"><label for="fAmt">סכום (฿)</label><input id="fAmt" inputmode="decimal" value="'+(!l.free&&c.cur.me>0?Math.round(c.cur.me):'')+'"></div><div class="fl"><label for="fMon">על חודש</label><select id="fMon">'+monthOptions(NOW,l.start<addM(NOW,-12)?addM(NOW,-12):l.start,24)+'</select></div></div>'+
@@ -1159,6 +1160,23 @@ function openPay(lid){
 function savePay(lid){var l=D.loans.find(function(x){return x.id===lid}),a=num($('fAmt').value);if(!(a>0)){$('fErr').textContent='הסכום צריך להיות גדול מ-0.';return}
   l.payments=l.payments||[];l.payments.push({id:uid(),date:$('fDate').value||new Date().toISOString().slice(0,10),month:$('fMon').value,kind:optVal('fKind'),amount:a,note:$('fNote').value.trim()});
   closeSheet();save(true);toast('התשלום נרשם');render()}
+/* daily loan: one amount, split automatically by the loan's ratio (fee : principal) */
+function dSplit(l,a){var p0=+l.principal||0,fee=p0*(+periodAt(l,NOW).rate||0)/100,f=Math.round(a*fee/(p0+fee));return {fee:f,prin:Math.round(a)-f,day:(p0+fee)/(+l.daily.days||1)}}
+function openPayDaily(l){var p=person(l.personId),s=dSplit(l,0),last=NOW;
+  var h='<h2>רישום תשלום יומי</h2><div class="sub">'+esc(p.name)+(l.clientRef?' · '+esc(l.clientRef):'')+'. כל יום '+money(s.day)+'. מקלידים את הסכום שהגיע, והחלוקה לעמלה ולקרן נעשית לבד.</div><div class="err" id="fErr"></div>'+
+    '<div class="two"><div class="fl"><label for="fAmt">סכום שהגיע (฿)</label><input id="fAmt" inputmode="decimal" value="'+Math.round(s.day)+'" oninput="dPrev(\''+l.id+'\')"></div><div class="fl"><label for="fMon">על חודש</label><select id="fMon">'+monthOptions(last,l.start,24)+'</select></div></div>'+
+    '<div class="prev" id="fPrev"></div>'+
+    '<div class="two"><div class="fl"><label for="fDate">תאריך</label><input id="fDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div><div class="fl"><label for="fNote">הערה</label><input id="fNote"></div></div>'+
+    '<button class="btn pri full" onclick="savePayDaily(\''+l.id+'\')">שמור תשלום</button>'+
+    '<button class="more-link" onclick="openPay(\''+l.id+'\',1)">רישום ידני (עמלה / קרן / ויתור בנפרד) ‹</button>';
+  openSheet(h);dPrev(l.id)}
+function dPrev(lid){var l=D.loans.find(function(x){return x.id===lid}),a=num($('fAmt').value),el=$('fPrev');if(!el)return;if(!(a>0)){el.textContent='הקלד סכום.';return}
+  var s=dSplit(l,a),dn=a/s.day;el.textContent='עמלה '+money(s.fee)+' + קרן '+money(s.prin)+(Math.abs(dn-Math.round(dn))<0.01&&dn>=1?' · '+Math.round(dn)+(Math.round(dn)===1?' יום':' ימים'):'')+'.'}
+function savePayDaily(lid){var l=D.loans.find(function(x){return x.id===lid}),a=num($('fAmt').value);if(!(a>0)){$('fErr').textContent='הסכום צריך להיות גדול מ-0.';return}
+  var s=dSplit(l,a),d=$('fDate').value||new Date().toISOString().slice(0,10),m=$('fMon').value,nt=$('fNote').value.trim();l.payments=l.payments||[];
+  if(s.fee>0)l.payments.push({id:uid(),date:d,month:m,kind:'fee',amount:s.fee,note:nt});
+  if(s.prin>0)l.payments.push({id:uid(),date:d,month:m,kind:'principal',amount:s.prin,note:nt});
+  closeSheet();save(true);toast('נרשם: עמלה '+money(s.fee)+' + קרן '+money(s.prin));render()}
 function delPay(lid,pid){openSheet('<h2>למחוק את התשלום?</h2><div class="acts"><button class="btn danger" id="okDel">כן, למחוק</button><button class="btn sec2" onclick="closeSheet()">ביטול</button></div>');
   $('okDel').onclick=function(){var l=D.loans.find(function(x){return x.id===lid});l.payments=l.payments.filter(function(x){return x.id!==pid});closeSheet();save(true);toast('נמחק');render()}}
 
