@@ -648,7 +648,24 @@ var TODAYS=(function(){var d=new Date();return d.getFullYear()+'-'+String(d.getM
 function dueOf(l,m){if(!l.payDay)return null;var n=addM(m,1),y=+n.slice(0,4),mo=+n.slice(5,7),last=new Date(y,mo,0).getDate();return n+'-'+String(Math.min(+l.payDay,last)).padStart(2,'0')}
 function overOf(l,m){var d=dueOf(l,m);return d?TODAYS>d:m<NOW}
 function dmOf(d){return d?(+d.slice(8))+'.'+(+d.slice(5,7)):''}
+/* daily loan (like the agent book): l.daily={days,from:'YYYY-MM-DD'}; rate = % for the whole cycle; paid every day from the day after "from".
+   Fee is spread evenly over the days; each month expects the fee of its loan days. */
+function dYmd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function dRange(l){var f=new Date(l.daily.from+'T00:00:00'),a=new Date(f),b=new Date(f);a.setDate(a.getDate()+1);b.setDate(b.getDate()+(+l.daily.days||0));return {a:dYmd(a),b:dYmd(b)}}
+function dCnt(l,m){var r=dRange(l),y=+m.slice(0,4),mo=+m.slice(5,7),s=m+'-01',e=m+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0');var lo=s>r.a?s:r.a,hi=e<r.b?e:r.b;if(lo>hi)return 0;return Math.round((new Date(hi+'T00:00:00')-new Date(lo+'T00:00:00'))/864e5)+1}
+function dDay(l){var r=dRange(l);if(TODAYS<r.a)return 0;var n=Math.round((new Date(TODAYS+'T00:00:00')-new Date(r.a+'T00:00:00'))/864e5)+1;return Math.min(n,+l.daily.days)}
+function calcDaily(l){var p0=+l.principal||0,p=p0,rows=[],m=l.start,guard=0,arrears=0,days=+l.daily.days||1;
+  while(m<=NOW&&guard<240){var per=periodAt(l,m),cnt=dCnt(l,m),fee=p0*(+per.rate||0)/100/days*cnt,ag=fee*(+per.share||0)/100,me=fee-ag;
+    var recv=0,prin=0,wv=0;(l.payments||[]).forEach(function(x){if(x.month===m){if(x.kind==='fee')recv+=+x.amount;else if(x.kind==='waive'||x.kind==='todebt')wv+=+x.amount;else prin+=+x.amount}});
+    var ov=m<NOW;rows.push({m:m,p:p,fee:fee,mode:'pay',me:me,ag:ag,recv:recv,wv:wv,prin:prin,rate:per.rate,share:per.share,over:ov,due:null,days:cnt});
+    if(ov)arrears+=Math.max(0,me-recv-wv);if(ov)p=Math.max(0,p-prin);m=addM(m,1);guard++}
+  var cur=rows[rows.length-1]||{p:p,fee:0,me:0,ag:0,recv:0,wv:0,prin:0,mode:'pay'};
+  return {rows:rows,principal:Math.max(0,cur.p-cur.prin),cur:cur,arrears:arrears,per:periodAt(l,NOW),daily:true}}
+function dailyLine(l,c){var p0=+l.principal||0,per=c.per,days=+l.daily.days,fee=p0*(+per.rate||0)/100,day=(p0+fee)/days,r=dRange(l),n=dDay(l),dm=function(s){return (+s.slice(8))+'.'+(+s.slice(5,7))};
+  var paid=0,paidP=0;(l.payments||[]).forEach(function(x){if(x.kind==='fee')paid+=+x.amount;else if(x.kind==='principal')paidP+=+x.amount});
+  return '<div class="plain">כל יום '+money(day)+' (עמלה '+money(fee/days)+' + קרן '+money(p0/days)+'). '+(n?'יום '+n+' מתוך '+days:'מתחיל ב־'+dm(r.a))+' · יום אחרון '+dm(r.b)+'. התקבל עד היום: עמלה '+money(paid)+' מתוך '+money(fee)+', קרן '+money(paidP)+' מתוך '+money(p0)+'.</div>'}
 function calcLoan(l){
+  if(l.daily&&l.daily.from&&+l.daily.days>0)return calcDaily(l);
   var p=+l.principal||0,rows=[],m=l.start,guard=0,arrears=0;
   while(m<=NOW&&guard<240){
     var per=periodAt(l,m),fee=p*(+per.rate||0)/100,ag=per.mode==='pay'?fee*(+per.share||0)/100:0,me=per.mode==='pay'?fee-ag:0;
@@ -882,13 +899,14 @@ function personPanel(pid){
       return;
     }
     h+='<div class="loan"><div class="lh"><b class="num">'+money(c.principal)+'</b><span>הלוואה '+(i+1)+(l.clientRef?'<br>'+esc(l.clientRef):'')+'</span></div>'+
-       '<div class="terms"><span class="'+per.mode+'">'+(per.mode==='acc'?'בצבירה':'תשלום כל חודש')+'</span><span>'+pct(per.rate)+' לחודש</span>'+(per.mode==='acc'?'':'<span>'+pct(per.share)+' ל'+esc(p.name)+'</span>')+(l.term?'<span>'+l.term+' חודשים</span>':'')+'</div>'+
+       (c.daily?'<div class="terms"><span class="pay">תשלום יומי</span><span>'+pct(per.rate)+' לסבב</span><span>'+pct(per.share)+' ל'+esc(p.name)+'</span><span>'+l.daily.days+' ימים</span></div>'+dailyLine(l,c):
+       '<div class="terms"><span class="'+per.mode+'">'+(per.mode==='acc'?'בצבירה':'תשלום כל חודש')+'</span><span>'+pct(per.rate)+' לחודש</span>'+(per.mode==='acc'?'':'<span>'+pct(per.share)+' ל'+esc(p.name)+'</span>')+(l.term?'<span>'+l.term+' חודשים</span>':'')+'</div>')+
        (per.mode==='acc'?'<div class="split3" style="grid-template-columns:1fr 1fr"><div class="t"><span>עמלה בחודש</span><b>'+money(c.cur.fee)+'</b></div><div class="me" style="background:var(--blue-soft)"><span>כולה נוספת לקרן</span><b style="color:var(--blue)">'+money(c.cur.fee)+'</b></div></div>':
        '<div class="split3"><div class="t"><span>עמלה בחודש</span><b>'+money(c.cur.fee)+'</b></div><div class="me"><span>לך</span><b>'+money(c.cur.me)+'</b></div><div class="ag"><span>ל'+esc(p.name)+'</span><b>'+money(c.cur.ag)+'</b></div></div>')+
        (per.mode==='acc'?'<div class="plain">'+plainText(l,esc(p.name),c)+'</div>':'')+
        (l.clientRef?'<div class="cli">לקוח רשום, מידע עזר: '+esc(l.clientRef)+'</div>':'')+
        planHtml(l)+
-       (per.mode==='pay'?'<button class="btn sec2 full duebtn" onclick="openDue(\''+l.id+'\')">📅 '+(l.payDay?'מועד תשלום: '+l.payDay+' לכל חודש':'קבע מועד תשלום')+'</button>':'')+
+       (per.mode==='pay'&&!c.daily?'<button class="btn sec2 full duebtn" onclick="openDue(\''+l.id+'\')">📅 '+(l.payDay?'מועד תשלום: '+l.payDay+' לכל חודש':'קבע מועד תשלום')+'</button>':'')+
        '<div class="acts"><button class="btn pri" onclick="openPay(\''+l.id+'\')">רשום תשלום</button><button class="btn dark" onclick="openPlan(\''+l.id+'\')">שנה הסדר</button></div>'+
        '<button class="btn sec2 full duebtn" onclick="openLoanSheet(\''+l.id+'\')">✏️ עדכון פרטי ההלוואה</button>'+
        '<button class="more-link" onclick="openLoanSheet(\''+l.id+'\')">העברה לאדם אחר או סגירה ‹</button></div>';
@@ -1050,6 +1068,7 @@ function openLoanSheet(lid,pid){
   if(l)h+='<div class="sub" style="margin:4px 0 6px">'+(l.periods.length>1?'התנאים כאן הם התנאים מתחילת ההלוואה, לתיקון טעות. שינוי מחודש מסוים עושים ב"שנה הסדר".':'תיקון טעות בתנאים מתקן את ההלוואה מההתחלה.')+'</div>';
   h+='<div class="fl"><label>מה קורה עם העמלה</label><div class="opts" id="fMode"><button data-v="pay"'+(per.mode!=='acc'?' class="on"':'')+' onclick="pickOpt(this);loanPrev()">תשלום כל חודש<small>הקרן נשארת</small></button><button data-v="acc"'+(per.mode==='acc'?' class="on"':'')+' onclick="pickOpt(this);loanPrev()">צבירה<small>כל העמלה נוספת לקרן</small></button></div></div>';
   h+='<div class="two"><div class="fl"><label for="fRate">אחוז לחודש</label><input id="fRate" inputmode="decimal" value="'+per.rate+'" oninput="loanPrev()"></div><div class="fl"><label for="fShare">חלק הסוכן %</label><input id="fShare" inputmode="decimal" value="'+per.share+'" oninput="loanPrev()"></div></div>';
+  h+='<div class="two"><div class="fl"><label for="fDays">תשלום יומי: מספר ימים</label><input id="fDays" inputmode="numeric" placeholder="ריק = חודשי" value="'+(l&&l.daily?l.daily.days:'')+'" oninput="loanPrev()"></div><div class="fl"><label for="fFrom">תאריך מתן ההלוואה</label><input id="fFrom" type="date" value="'+(l&&l.daily?l.daily.from:'')+'"></div></div>';
   var dopt='<option value="">לא נקבע</option>';for(var dd=1;dd<=31;dd++)dopt+='<option value="'+dd+'"'+(l&&+l.payDay===dd?' selected':'')+'>'+dd+' לחודש</option>';
   h+='<div class="fl"><label for="fDueE">מועד תשלום בחודש</label><select id="fDueE">'+dopt+'</select></div>';
   h+='<div class="two"><div class="fl"><label for="fTerm">תקופה (חודשים)</label><input id="fTerm" inputmode="numeric" value="'+(l&&l.term?l.term:'')+'"></div><div class="fl"><label for="fRef">לקוח רשום (לא חובה)</label><input id="fRef" value="'+esc(l?l.clientRef:'')+'"></div></div>';
@@ -1065,18 +1084,22 @@ function openLoanSheet(lid,pid){
 function shareVis(mode){var f=$('fShare');if(f)f.closest('.fl').style.visibility=mode==='acc'?'hidden':''}
 function loanPrev(){var el=$('fPrev');if(!el)return;var a=num($('fAmt').value),r=num($('fRate').value),s=num($('fShare').value),mode=optVal('fMode');shareVis(mode);
   if(!(a>0)||!(r>=0)){el.textContent='הזן קרן ואחוז כדי לראות חישוב.';return}
+  var dz=$('fDays')?num($('fDays').value):0;if(dz>0){var fe=a*r/100;el.textContent='תשלום יומי: האחוז הוא לכל הסבב. כל יום '+money((a+fe)/dz)+' (עמלה '+money(fe/dz)+' + קרן '+money(a/dz)+'), '+dz+' ימים. עמלה כוללת '+money(fe)+': אליך '+money(fe*(1-(s||0)/100))+', לסוכן '+money(fe*(s||0)/100)+'.';return}
   var fee=a*r/100;el.textContent=mode==='acc'?'כל חודש '+money(fee)+' נוספים לקרן, והקרן גדלה.':'כל חודש '+money(fee)+': אליך '+money(fee*(1-(s||0)/100))+', לסוכן '+money(fee*(s||0)/100)+'.'}
 function saveLoan(lid){
   var err=$('fErr'),pid=$('fP').value,a=num($('fAmt').value);
   if(pid==='__new'){var nm=($('fNew').value||'').trim();if(!nm){err.textContent='חסר שם לאדם החדש.';return}var np={id:uid(),name:nm};D.people.push(np);pid=np.id}
   if(!(a>0)){err.textContent='הקרן צריכה להיות מספר גדול מ-0.';return}
-  var term=num($('fTerm').value),due=+$('fDueE').value;
+  var term=num($('fTerm').value),due=+$('fDueE').value,dz=num($('fDays').value),dfrom=$('fFrom').value;
+  if(dz>0&&!dfrom){err.textContent='בתשלום יומי צריך תאריך מתן ההלוואה.';return}
+  if(dz>0){$('fStart').value=dfrom.slice(0,7);if($('fStart').value!==dfrom.slice(0,7)){var so=document.createElement('option');so.value=dfrom.slice(0,7);$('fStart').appendChild(so);$('fStart').value=so.value}due=0}
   var r=num($('fRate').value),s=num($('fShare').value);if(!(r>=0)||!(s>=0)||s>100){err.textContent='בדוק את האחוזים.';return}
   if(lid){var l=D.loans.find(function(x){return x.id===lid});l.personId=pid;
     var p0=l.periods.slice().sort(function(x,y){return x.from<y.from?-1:1})[0];p0.mode=optVal('fMode');p0.rate=r;p0.share=s;
     if(due)l.payDay=due;else delete l.payDay;l.principal=a;l.start=$('fStart').value;l.term=term>0?term:null;l.clientRef=$('fRef').value.trim();l.note=$('fNote').value.trim();
-    if(l.periods[0].from>l.start)l.periods[0].from=l.start; l.periods.sort(function(x,y){return x.from<y.from?-1:1}); l.periods[0].from=l.start;}
-  else{var nl={id:uid(),personId:pid,principal:a,start:$('fStart').value,term:term>0?term:null,clientRef:$('fRef').value.trim(),note:$('fNote').value.trim(),periods:[{from:$('fStart').value,mode:optVal('fMode'),rate:r,share:s}],payments:[]};if(due)nl.payDay=due;D.loans.push(nl);}
+    if(l.periods[0].from>l.start)l.periods[0].from=l.start; l.periods.sort(function(x,y){return x.from<y.from?-1:1}); l.periods[0].from=l.start;
+    if(dz>0){l.daily={days:dz,from:dfrom};p0.mode='pay'}else delete l.daily;}
+  else{var nl={id:uid(),personId:pid,principal:a,start:$('fStart').value,term:term>0?term:null,clientRef:$('fRef').value.trim(),note:$('fNote').value.trim(),periods:[{from:$('fStart').value,mode:dz>0?'pay':optVal('fMode'),rate:r,share:s}],payments:[]};if(due)nl.payDay=due;if(dz>0)nl.daily={days:dz,from:dfrom};D.loans.push(nl);}
   closeSheet();save(true);toast(lid?'נשמר':'ההלוואה נוצרה');go('p',pid);
 }
 /* Monthly payment due day (1-31) for loans that pay every month. */
