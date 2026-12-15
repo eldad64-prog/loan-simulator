@@ -1002,6 +1002,7 @@ function askUndoTemp(id){openSheet('<h2>לבטל את ההסדר הזמני?</h2
     if(t.debtId)D.loans=D.loans.filter(function(x){return x.id!==t.debtId});
     D.temps=D.temps.filter(function(x){return x.id!==id});closeSheet();save(true);toast('בוטל, הכל חזר כמו שהיה');render()}}
 function planHtml(l){
+  if(l.daily&&+l.daily.days>0)return '';
   var ps=(l.periods||[]).slice().sort(function(a,b){return a.from<b.from?-1:1});
   var cur=periodAt(l,NOW),s='<div class="plan"><b>ההסדר לאורך זמן</b>';
   ps.forEach(function(x,i){
