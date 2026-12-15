@@ -1161,7 +1161,10 @@ function savePay(lid){var l=D.loans.find(function(x){return x.id===lid}),a=num($
   l.payments=l.payments||[];l.payments.push({id:uid(),date:$('fDate').value||new Date().toISOString().slice(0,10),month:$('fMon').value,kind:optVal('fKind'),amount:a,note:$('fNote').value.trim()});
   closeSheet();save(true);toast('התשלום נרשם');render()}
 /* daily loan: one amount, split automatically by the loan's ratio (fee : principal) */
-function dSplit(l,a){var p0=+l.principal||0,fee=p0*(+periodAt(l,NOW).rate||0)/100,f=Math.round(a*fee/(p0+fee));return {fee:f,prin:Math.round(a)-f,day:(p0+fee)/(+l.daily.days||1)}}
+/* whole baht only; rounding is done on the running total, so after the last day fee and principal land exactly on their full amounts */
+function dSplit(l,a){var p0=+l.principal||0,fee=p0*(+periodAt(l,NOW).rate||0)/100,r=fee/(p0+fee),fs=0,ps=0;a=Math.round(a);
+  (l.payments||[]).forEach(function(x){if(x.kind==='fee')fs+=+x.amount;else if(x.kind==='principal')ps+=+x.amount});
+  var f=Math.round((fs+ps+a)*r)-fs;f=Math.max(0,Math.min(a,f));return {fee:f,prin:a-f,day:(p0+fee)/(+l.daily.days||1)}}
 function openPayDaily(l){var p=person(l.personId),s=dSplit(l,0),last=NOW;
   var h='<h2>רישום תשלום יומי</h2><div class="sub">'+esc(p.name)+(l.clientRef?' · '+esc(l.clientRef):'')+'. כל יום '+money(s.day)+'. מקלידים את הסכום שהגיע, והחלוקה לעמלה ולקרן נעשית לבד.</div><div class="err" id="fErr"></div>'+
     '<div class="two"><div class="fl"><label for="fAmt">סכום שהגיע (฿)</label><input id="fAmt" inputmode="decimal" value="'+Math.round(s.day)+'" oninput="dPrev(\''+l.id+'\')"></div><div class="fl"><label for="fMon">על חודש</label><select id="fMon">'+monthOptions(last,l.start,24)+'</select></div></div>'+
@@ -1171,7 +1174,7 @@ function openPayDaily(l){var p=person(l.personId),s=dSplit(l,0),last=NOW;
     '<button class="more-link" onclick="openPay(\''+l.id+'\',1)">רישום ידני (עמלה / קרן / ויתור בנפרד) ‹</button>';
   openSheet(h);dPrev(l.id)}
 function dPrev(lid){var l=D.loans.find(function(x){return x.id===lid}),a=num($('fAmt').value),el=$('fPrev');if(!el)return;if(!(a>0)){el.textContent='הקלד סכום.';return}
-  var s=dSplit(l,a),dn=a/s.day;el.textContent='עמלה '+money(s.fee)+' + קרן '+money(s.prin)+(Math.abs(dn-Math.round(dn))<0.01&&dn>=1?' · '+Math.round(dn)+(Math.round(dn)===1?' יום':' ימים'):'')+'.'}
+  a=Math.round(a);var s=dSplit(l,a),dn=a/s.day;el.textContent='עמלה '+money(s.fee)+' + קרן '+money(s.prin)+(Math.abs(dn-Math.round(dn))<0.01&&dn>=1?' · '+Math.round(dn)+(Math.round(dn)===1?' יום':' ימים'):'')+'.'}
 function savePayDaily(lid){var l=D.loans.find(function(x){return x.id===lid}),a=num($('fAmt').value);if(!(a>0)){$('fErr').textContent='הסכום צריך להיות גדול מ-0.';return}
   var s=dSplit(l,a),d=$('fDate').value||new Date().toISOString().slice(0,10),m=$('fMon').value,nt=$('fNote').value.trim();l.payments=l.payments||[];
   if(s.fee>0)l.payments.push({id:uid(),date:d,month:m,kind:'fee',amount:s.fee,note:nt});
