@@ -1940,9 +1940,10 @@ var AGE=(function(){
     return h;
   }
   function item(s,isDone){var l=s.l,sub;
-    if(l.type==='d')sub='วันที่ '+s.idx+' จาก '+ND(l)+' · เหลืออีก '+(ND(l)-s.idx)+' วัน';
+    var TD=E.TODAY,dm=function(x){return (+x.slice(8))+'.'+(+x.slice(5,7))},dF=l.type==='d'&&s.days&&s.days.length?s.days[0]:null,dL=dF?s.days[s.days.length-1]:null;
+    if(l.type==='d')sub=he()?'תשלום של '+thD(TD)+(dF?' · הלוואה '+dm(dF)+' עד '+dm(dL):''):'งวดของวันที่ '+thD(TD)+(dF?' · เงินกู้ '+dm(dF)+' ถึง '+dm(dL):'');
     else sub=s.todayDue&&s.todayDue.shift?'ค่าธรรมเนียม '+s.todayDue.days+' วัน':'ค่าธรรมเนียมเดือนนี้';
-    return '<button class="k-it'+(isDone?' done':'')+'" '+open(l.id)+'><span class="k-ih"><b>'+esc(l.name)+'</b><span class="k-tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?'รายวัน '+s.idx+'/'+ND(l):'รายเดือน')+'</span><span class="k-amt">'+money(s.dueToday)+'</span></span><span class="k-sub">'+sub+'</span>'+(s.arrears>0.5?'<span class="k-sub late">ค้างจากก่อนหน้า '+money(s.arrears)+'</span>':'')+'<span class="k-mrow">'+chipMark(s.todayMark)+'</span></button>';
+    return '<button class="k-it'+(isDone?' done':'')+'" '+open(l.id)+'><span class="k-ih"><b>'+esc(l.name)+'</b><span class="k-tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?(he()?'יומי · ':'รายวัน · ')+dm(TD):'รายเดือน')+'</span><span class="k-amt">'+money(s.dueToday)+'</span></span><span class="k-sub">'+sub+'</span>'+(s.arrears>0.5?'<span class="k-sub late">ค้างจากก่อนหน้า '+money(s.arrears)+'</span>':'')+'<span class="k-mrow">'+chipMark(s.todayMark)+'</span></button>';
   }
   function dayNav(dd){var isT=dd===E.TODAY;return '<div class="k-dnav"><button onclick="kbDay(-1)">'+T('› יום קודם','‹ วันก่อน')+'</button>'+(isT?'':'<button onclick="kbDay(0)">'+T('היום','วันนี้')+'</button>')+'<button onclick="kbDay(1)" '+(isT?'disabled':'')+'>'+T('יום הבא ‹','วันถัดไป ›')+'</button></div>'}
   function dueOn(B,dd){var rows=[];
