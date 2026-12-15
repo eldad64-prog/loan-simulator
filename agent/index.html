@@ -614,13 +614,14 @@ function vToday(){
   return h;
 }
 function itemToday(s,isDone){var l=s.l,sub;
-  if(l.type==='d')sub='วันที่ '+s.idx+' จาก '+ND(l)+' · เหลืออีก '+(ND(l)-s.idx)+' วัน';
+  var dF=l.type==='d'&&s.days&&s.days.length?s.days[0]:null,dL=dF?s.days[s.days.length-1]:null;
+  if(l.type==='d')sub=LANG==='he'?'תשלום של '+thD(TODAY)+(dF?' · הלוואה '+heD(dF)+' עד '+heD(dL):''):'งวดของวันที่ '+thD(TODAY)+(dF?' · เงินกู้ '+heD(dF)+' ถึง '+heD(dL):'');
   else sub=s.todayDue&&s.todayDue.shift?'ค่าธรรมเนียม '+s.todayDue.days+' วัน (เปลี่ยนวันจ่าย)':'ค่าธรรมเนียมเดือนนี้';
   var g=grpToday(l);
   if(g.length||!loanLive(l)||(PW[l.id]&&PW[l.id]!=='now'))return itemMon(s,isDone);
   var late=s.arrears>0.5?'<div class="sub late">ค้างจากก่อนหน้า '+money(s.arrears)+'</div>':'';
   if(!s.dueToday)sub=l.type==='d'?'วันนี้ไม่ใช่วันจ่าย':sub;
-  return '<div class="it'+(isDone?' done':'')+'" data-lid="'+l.id+'"><div class="h"><b><button onclick="go(\'card\',\''+l.id+'\')">'+esc(nmL(l))+'</button></b><span class="tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?'รายวัน '+s.idx+'/'+ND(l):'รายเดือน')+'</span><span class="amt">'+money(s.dueToday)+'</span></div><div class="sub">'+sub+'</div>'+late+payOpts(s)+btns(l,TODAY,Math.round(s.dueToday*100)/100,s.todayMark)+'</div>';
+  return '<div class="it'+(isDone?' done':'')+'" data-lid="'+l.id+'"><div class="h"><b><button onclick="go(\'card\',\''+l.id+'\')">'+esc(nmL(l))+'</button></b><span class="tag'+(l.type==='m'?' m':'')+'">'+(l.type==='d'?(LANG==='he'?'יומי · '+heD(TODAY):'รายวัน · '+heD(TODAY)):'รายเดือน')+'</span><span class="amt">'+money(s.dueToday)+'</span></div><div class="sub">'+sub+'</div>'+late+payOpts(s)+btns(l,TODAY,Math.round(s.dueToday*100)/100,s.todayMark)+'</div>';
 }
 /* ---- the yellow card on top of the daily screen: the money from Eldad (a copy Yedidim keeps up to date in B.eldad).
    Not shown inside Yedidim's own agent page, which has the real card. ---- */
