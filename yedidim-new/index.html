@@ -643,13 +643,19 @@ var NOW=mk();
    Month by month: fee = principal x rate. acc: whole fee added to principal. pay: fee split, agent keeps share, the rest is due to Eldad.
    Principal payments lower the principal at the end of their month. */
 function periodAt(l,m){var p=null;(l.periods||[]).slice().sort(function(a,b){return a.from<b.from?-1:1}).forEach(function(x){if(x.from<=m)p=x});return p||(l.periods||[])[0]}
+/* a month's fee is paid in the next month on payDay; it is a debt only after that day has passed */
+var TODAYS=(function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+function dueOf(l,m){if(!l.payDay)return null;var n=addM(m,1),y=+n.slice(0,4),mo=+n.slice(5,7),last=new Date(y,mo,0).getDate();return n+'-'+String(Math.min(+l.payDay,last)).padStart(2,'0')}
+function overOf(l,m){var d=dueOf(l,m);return d?TODAYS>d:m<NOW}
+function dmOf(d){return d?(+d.slice(8))+'.'+(+d.slice(5,7)):''}
 function calcLoan(l){
   var p=+l.principal||0,rows=[],m=l.start,guard=0,arrears=0;
   while(m<=NOW&&guard<240){
     var per=periodAt(l,m),fee=p*(+per.rate||0)/100,ag=per.mode==='pay'?fee*(+per.share||0)/100:0,me=per.mode==='pay'?fee-ag:0;
     var recv=0,prin=0,wv=0;(l.payments||[]).forEach(function(x){if(x.month===m){if(x.kind==='fee')recv+=+x.amount;else if(x.kind==='waive'||x.kind==='todebt')wv+=+x.amount;else prin+=+x.amount}});
-    rows.push({m:m,p:p,fee:fee,mode:per.mode,me:me,ag:ag,recv:recv,wv:wv,prin:prin,rate:per.rate,share:per.share});
-    if(m<NOW&&per.mode==='pay')arrears+=Math.max(0,me-recv-wv);
+    var ov=overOf(l,m);
+    rows.push({m:m,p:p,fee:fee,mode:per.mode,me:me,ag:ag,recv:recv,wv:wv,prin:prin,rate:per.rate,share:per.share,over:ov,due:dueOf(l,m)});
+    if(ov&&per.mode==='pay')arrears+=Math.max(0,me-recv-wv);
     if(m<NOW){ if(per.mode==='acc')p+=fee; p=Math.max(0,p-prin); }
     m=addM(m,1);guard++;
   }
@@ -828,16 +834,16 @@ function agMove(pid,dir){var ids=(renderHome.ids||[]).slice(),i=ids.indexOf(pid)
 /* month breakdown in the "כל חודש" table */
 var MOPEN=null;
 function mToggle(pid,k){MOPEN=MOPEN===pid+'|'+k?null:pid+'|'+k;render()}
-function mDetail(x,k){var h='<div class="mopen"><div class="mt">פירוט '+mName(k)+' לפי הלוואה</div>',miss=0;
+function mDetail(x,k){var h='<div class="mopen"><div class="mt">פירוט '+mName(k)+' לפי הלוואה</div>',miss=0,anyOver=false;
   x.ln.forEach(function(o){var l=o.l,r=o.r,nm=l.clientRef?esc(l.clientRef):'הלוואה '+(o.i+1),sub=l.clientRef?'הלוואה '+(o.i+1):'',st,btn='';
     var ds=(l.payments||[]).filter(function(y){return y.month===k&&y.kind==='fee'}).map(function(y){var d=(y.date||'').split('-');return d.length===3?(+d[2])+'.'+(+d[1]):''}).filter(Boolean);
     if(r.mode==='acc'){st='<span class="mb">נוסף לקרן '+money(r.fee)+'</span>'}
     else{var m=r.me-r.recv-(r.wv||0);
       if(m<=0.5)st='<span class="mg">✓ '+money(r.recv)+(r.wv>0.5?' <small>'+(r.recv>0.5?'+ ':'')+'ויתור '+money(r.wv)+'</small>':'')+(ds.length?'<small>נרשם '+ds.join(', ')+'</small>':'')+'</span>';
-      else{miss+=m;st='<span class="'+(k===NOW?'mo':'mr')+'">'+(k===NOW?'נשאר ':'חסר ')+money(m)+(r.recv>0.5?'<small>התקבל '+money(r.recv)+(ds.length?' · '+ds.join(', '):'')+'</small>':'')+'</span>';
+      else{miss+=m;if(r.over)anyOver=true;st='<span class="'+(r.over?'mr':'mo')+'">'+(r.over?'חסר ':'נשאר ')+money(m)+(r.recv>0.5?'<small>התקבל '+money(r.recv)+(ds.length?' · '+ds.join(', '):'')+'</small>':'')+(!r.over&&r.due?'<small>מועד '+dmOf(r.due)+'</small>':'')+'</span>';
         btn='<button class="btn pri mbtn" onclick="payFor(\''+l.id+'\',\''+k+'\','+Math.round(m)+')">רשום</button>'}}
     h+='<div class="mln"><span class="mn">'+nm+(sub?'<small>'+sub+'</small>':'')+'</span><span>'+(r.mode==='acc'?'—':money(r.me))+'</span>'+st+'<span>'+btn+'</span></div>'});
-  if(miss>0.5)h+='<div class="msum"><b>סה"כ '+(k===NOW?'נשאר':'חסר')+' ב'+mName(k).replace(/\s*\d{4}$/,'')+'</b><b class="'+(k===NOW?'mo':'mr')+'">'+money(miss)+'</b></div>';
+  if(miss>0.5)h+='<div class="msum"><b>סה"כ '+(anyOver?'חסר':'נשאר')+' ב'+mName(k).replace(/\s*\d{4}$/,'')+'</b><b class="'+(anyOver?'mr':'mo')+'">'+money(miss)+'</b></div>';
   return h+'</div>'}
 function payFor(lid,k,amt){openPay(lid);var s=$('fMon');if(s){if(![].some.call(s.options,function(o){return o.value===k})){var o=document.createElement('option');o.value=k;o.textContent=mName(k);s.appendChild(o)}s.value=k}var a=$('fAmt');if(a)a.value=amt;
   var b=document.querySelector('#fKind button[data-v="fee"]');if(b&&!b.classList.contains('on'))pickOpt(b)}
@@ -897,8 +903,10 @@ function personPanel(pid){
       if(x.me<0.5&&x.acc>0)st='<span class="tag acc">נוסף לקרן '+money(x.acc)+'</span>';
       else if(x.wv>0.5&&x.recv+x.wv>=x.me-0.5)st='<span class="tag ok">הוסדר</span>';
       else if(x.recv>=x.me-0.5)st='<span class="tag ok">שולם</span>';
-      else if(k===NOW)st='<span class="tag due">החודש</span>';
-      else st='<span class="tag late">חסר '+money(x.me-x.recv-x.wv)+'</span>';
+      else{var od=0,nd=null;x.ln.forEach(function(o){var r=o.r,m=r.me-r.recv-(r.wv||0);if(r.mode!=='pay'||m<=0.5)return;if(r.over)od+=m;else if(r.due&&(!nd||r.due<nd))nd=r.due});
+        if(od>0.5)st='<span class="tag late">חסר '+money(od)+'</span>';
+        else if(k===NOW)st='<span class="tag due">החודש</span>';
+        else st='<span class="tag due">מועד '+dmOf(nd)+'</span>'}
       h+='<tr class="mrow'+(op?' on':'')+'" onclick="mToggle(\''+p.id+'\',\''+k+'\')"><td class="k">'+mName(k)+' <i class="marr">'+(op?'▴':'▾')+'</i></td><td>'+money(x.me)+'</td><td>'+money(x.recv)+'</td><td>'+st+'</td></tr>';
       if(op)h+='<tr class="mdet"><td colspan="4">'+mDetail(x,k)+'</td></tr>';
     });
@@ -2094,12 +2102,12 @@ function lockCard(pid){
 /* "מול אלדד" in Thai: what the agent may see (no controls) */
 function eldadThai(pid){
   var ls=loansOf(pid),months={};
-  ls.forEach(function(l){calcLoan(l).rows.forEach(function(r){var x=months[r.m]||(months[r.m]={me:0,recv:0,wv:0,acc:0});x.me+=r.me;x.recv+=r.recv;x.wv+=r.wv||0;if(r.mode==='acc')x.acc+=r.fee})});
+  ls.forEach(function(l){calcLoan(l).rows.forEach(function(r){var x=months[r.m]||(months[r.m]={me:0,recv:0,wv:0,acc:0,od:0});x.me+=r.me;x.recv+=r.recv;x.wv+=r.wv||0;if(r.mode==='acc')x.acc+=r.fee;if(r.mode==='pay'&&r.over)x.od+=Math.max(0,r.me-r.recv-(r.wv||0))})});
   var keys=Object.keys(months).sort().reverse().slice(0,12),h='<div class="k-sec">ทุกเดือน</div>';
   if(!keys.length)return h+'<div class="k-empty">ยังไม่มีรายการ</div>';
   h+='<div class="k-tw"><table class="k-tb"><tr><th>เดือน</th><th>ต้องส่ง</th><th>รับแล้ว</th><th>สถานะ</th></tr>';
   keys.forEach(function(k){var x=months[k],st;
-    if(x.me<0.5&&x.acc>0)st='สะสม +'+money(x.acc);else if(x.recv+x.wv>=x.me-0.5)st='✓';else if(k===NOW)st='เดือนนี้';else st='ขาด '+money(x.me-x.recv-x.wv);
+    if(x.me<0.5&&x.acc>0)st='สะสม +'+money(x.acc);else if(x.recv+x.wv>=x.me-0.5)st='✓';else if(x.od>0.5)st='ขาด '+money(x.od);else if(k===NOW)st='เดือนนี้';else st='ยังไม่ถึงกำหนด';
     h+='<tr><td class="nm">'+thM(k)+'</td><td class="n">'+money(x.me)+'</td><td class="n">'+money(x.recv)+'</td><td class="n'+(/ขาด/.test(st)?' late':'')+'">'+st+'</td></tr>'});
   return h+'</table></div>';
 }
