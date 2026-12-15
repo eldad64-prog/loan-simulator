@@ -119,6 +119,16 @@ a.pinfo{color:var(--jade);font-weight:700}
 .ledger td{padding:9px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ledger tr:last-child td{border:0}
 .ledger td.k{font-weight:700}
+.mledger tr.mrow{cursor:pointer}.mledger tr.mrow.on td{border-bottom:0}.marr{font-style:normal;color:var(--muted);font-size:11px}
+.mledger tr.mdet td{padding:0 0 10px;white-space:normal}
+.mopen{background:#F7F6FD;border:2px solid var(--blue);border-radius:14px;padding:8px 12px}
+.mopen .mt{font-size:12px;color:var(--muted);margin-bottom:4px}
+.mln{display:grid;grid-template-columns:1.3fr 1fr 1.3fr auto;gap:6px;align-items:center;padding:8px 0;border-top:1px dashed var(--line);font-size:13px}
+.mln:first-of-type{border-top:0}.mln .mn{font-weight:700;white-space:normal}
+.mln small{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.mg{color:var(--jade);font-weight:700}.mr{color:var(--red);font-weight:700}.mo{color:var(--gold-ink);font-weight:700}.mb{color:var(--blue);font-weight:600}
+.mbtn{padding:6px 10px!important;font-size:12px!important;min-height:0!important;width:auto!important}
+.msum{display:flex;justify-content:space-between;margin-top:6px;padding-top:8px;border-top:2px solid var(--line);font-size:13px}
 .pay-list .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .pay-list .row:last-child{border:0}
 .pay-list .row span{color:var(--muted);font-size:13px;display:block}
@@ -815,6 +825,22 @@ var ORDM=false;
 function agMove(pid,dir){var ids=(renderHome.ids||[]).slice(),i=ids.indexOf(pid),j=i+dir;if(i<0||j<0||j>=ids.length)return;
   ids[i]=ids[j];ids[j]=pid;ids.forEach(function(id,k){var p=person(id);if(p)p.ord=k});save(true);render()}
 /* tap on an agent button: the key sinks, a light ring spreads, then the agent's page opens */
+/* month breakdown in the "כל חודש" table */
+var MOPEN=null;
+function mToggle(pid,k){MOPEN=MOPEN===pid+'|'+k?null:pid+'|'+k;render()}
+function mDetail(x,k){var h='<div class="mopen"><div class="mt">פירוט '+mName(k)+' לפי הלוואה</div>',miss=0;
+  x.ln.forEach(function(o){var l=o.l,r=o.r,nm=l.clientRef?esc(l.clientRef):'הלוואה '+(o.i+1),sub=l.clientRef?'הלוואה '+(o.i+1):'',st,btn='';
+    var ds=(l.payments||[]).filter(function(y){return y.month===k&&y.kind==='fee'}).map(function(y){var d=(y.date||'').split('-');return d.length===3?(+d[2])+'.'+(+d[1]):''}).filter(Boolean);
+    if(r.mode==='acc'){st='<span class="mb">נוסף לקרן '+money(r.fee)+'</span>'}
+    else{var m=r.me-r.recv-(r.wv||0);
+      if(m<=0.5)st='<span class="mg">✓ '+money(r.recv)+(r.wv>0.5?' <small>'+(r.recv>0.5?'+ ':'')+'ויתור '+money(r.wv)+'</small>':'')+(ds.length?'<small>נרשם '+ds.join(', ')+'</small>':'')+'</span>';
+      else{miss+=m;st='<span class="'+(k===NOW?'mo':'mr')+'">'+(k===NOW?'נשאר ':'חסר ')+money(m)+(r.recv>0.5?'<small>התקבל '+money(r.recv)+(ds.length?' · '+ds.join(', '):'')+'</small>':'')+'</span>';
+        btn='<button class="btn pri mbtn" onclick="payFor(\''+l.id+'\',\''+k+'\','+Math.round(m)+')">רשום</button>'}}
+    h+='<div class="mln"><span class="mn">'+nm+(sub?'<small>'+sub+'</small>':'')+'</span><span>'+(r.mode==='acc'?'—':money(r.me))+'</span>'+st+'<span>'+btn+'</span></div>'});
+  if(miss>0.5)h+='<div class="msum"><b>סה"כ '+(k===NOW?'נשאר':'חסר')+' ב'+mName(k).replace(/\s*\d{4}$/,'')+'</b><b class="'+(k===NOW?'mo':'mr')+'">'+money(miss)+'</b></div>';
+  return h+'</div>'}
+function payFor(lid,k,amt){openPay(lid);var s=$('fMon');if(s){if(![].some.call(s.options,function(o){return o.value===k})){var o=document.createElement('option');o.value=k;o.textContent=mName(k);s.appendChild(o)}s.value=k}var a=$('fAmt');if(a)a.value=amt;
+  var b=document.querySelector('#fKind button[data-v="fee"]');if(b&&!b.classList.contains('on'))pickOpt(b)}
 function agTap(el,pid){if(el.classList.contains('tap'))return;el.classList.add('tap');setTimeout(function(){el.classList.remove('tap');go('p',pid)},230)}
 /* ================= person ================= */
 function plainText(l,name,c){
@@ -862,17 +888,19 @@ function personPanel(pid){
        '<button class="more-link" onclick="openLoanSheet(\''+l.id+'\')">העברה לאדם אחר או סגירה ‹</button></div>';
   });
   // monthly table for the person
-  var months={};ls.forEach(function(l){calcLoan(l).rows.forEach(function(r){var x=months[r.m]||(months[r.m]={me:0,recv:0,wv:0,acc:0});x.me+=r.me;x.recv+=r.recv;x.wv+=r.wv||0;if(r.mode==='acc')x.acc+=r.fee})});
+  var months={};ls.forEach(function(l,li){calcLoan(l).rows.forEach(function(r){var x=months[r.m]||(months[r.m]={me:0,recv:0,wv:0,acc:0,ln:[]});x.me+=r.me;x.recv+=r.recv;x.wv+=r.wv||0;if(r.mode==='acc')x.acc+=r.fee;
+    if(r.me>0.5||r.recv>0.5||(r.mode==='acc'&&r.fee>0.5))x.ln.push({l:l,i:li,r:r})})});
   var keys=Object.keys(months).sort().reverse().slice(0,12);
   if(keys.length){
-    h+='<div class="sec">כל חודש</div><div class="card"><table class="ledger"><thead><tr><th>חודש</th><th>צריך להגיע</th><th>התקבל</th><th>מצב</th></tr></thead><tbody>';
-    keys.forEach(function(k){var x=months[k],st;
+    h+='<div class="sec">כל חודש</div><div class="card"><table class="ledger mledger"><thead><tr><th>חודש</th><th>צריך להגיע</th><th>התקבל</th><th>מצב</th></tr></thead><tbody>';
+    keys.forEach(function(k){var x=months[k],st,op=MOPEN===p.id+'|'+k;
       if(x.me<0.5&&x.acc>0)st='<span class="tag acc">נוסף לקרן '+money(x.acc)+'</span>';
       else if(x.wv>0.5&&x.recv+x.wv>=x.me-0.5)st='<span class="tag ok">הוסדר</span>';
       else if(x.recv>=x.me-0.5)st='<span class="tag ok">שולם</span>';
       else if(k===NOW)st='<span class="tag due">החודש</span>';
       else st='<span class="tag late">חסר '+money(x.me-x.recv-x.wv)+'</span>';
-      h+='<tr><td class="k">'+mName(k)+'</td><td>'+money(x.me)+'</td><td>'+money(x.recv)+'</td><td>'+st+'</td></tr>';
+      h+='<tr class="mrow'+(op?' on':'')+'" onclick="mToggle(\''+p.id+'\',\''+k+'\')"><td class="k">'+mName(k)+' <i class="marr">'+(op?'▴':'▾')+'</i></td><td>'+money(x.me)+'</td><td>'+money(x.recv)+'</td><td>'+st+'</td></tr>';
+      if(op)h+='<tr class="mdet"><td colspan="4">'+mDetail(x,k)+'</td></tr>';
     });
     h+='</tbody></table></div>';
   }
