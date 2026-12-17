@@ -1840,7 +1840,8 @@ var AGE=(function(){
       r.dayStat=days.map(function(d){var m=null,a=0;ps.forEach(function(p){if(p.for===d){if(p.m==='x'){if(!m)m='x'}else{m=p.m;a+=+p.amount||0}}});
         var st=m&&m!=='x'?(a+0.5<inst?'part':m):m==='x'?'x':d<TODAY?'miss':d===TODAY?'now':'fut';return {d:d,st:st,a:a}});
       days.forEach(function(d,i){if(d<TODAY){past+=inst;var s=r.dayStat[i].st;if(s!=='c'&&s!=='t')miss++}});
-      r.arrears=Math.max(0,past-paid);r.miss=miss;r.remaining=Math.max(0,total-paid);
+      var ahead=0;ps.forEach(function(p){if(p.m!=='x'&&p.k!=='p'&&p.for&&p.for>=TODAY)ahead+=+p.amount||0}); /* 17.12: a tick for today or later does not cover an old debt */
+      r.arrears=Math.max(0,past-(paid-ahead));r.miss=miss;r.remaining=Math.max(0,total-paid);
       r.idx=days.indexOf(TODAY)+1;r.ended=TODAY>r.last;r.dueToday=r.idx?inst:0;
       r.todayMark=null;ps.forEach(function(p){if(p.for===TODAY)r.todayMark=p.m});
       r.principalOut=l.closed?0:+l.principal||0; /* daily: the principal rolls into the next round, so it stays out whole until the loan is closed */
