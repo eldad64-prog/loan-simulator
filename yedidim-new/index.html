@@ -1294,11 +1294,11 @@ function bioHelp(){
 }
 function bioReset(){try{localStorage.removeItem(KEY);localStorage.removeItem(PINKEY);localStorage.removeItem('yd2.auth')}catch(e){}D=blank();$('lock').hidden=true;go('more');toast('הנעילה הוסרה. התחבר לענן כדי להחזיר את הנתונים.')}
 function bioOff(){try{localStorage.removeItem(PINKEY)}catch(e){}toast('טביעת האצבע כובתה');render()}
-// lock again when the app comes back after more than a minute in the background
-var hiddenAt=0;
+// lock again when the app comes back after more than 5 minutes in the background (17.12: Eldad asked for 5)
+var hiddenAt=0,LOCK_MS=5*60000;
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
-  if(hiddenAt&&Date.now()-hiddenAt>60000&&bioId())lockNow();
+  if(hiddenAt&&Date.now()-hiddenAt>LOCK_MS&&bioId())lockNow();
 });
 function lockNow(){try{sessionStorage.removeItem(UNLOCK)}catch(e){}checkLock()}
 function checkLock(){var u=null;try{u=sessionStorage.getItem(UNLOCK)}catch(e){}if(bioId()&&!u){$('lock').hidden=false;ringStep=0;drawRings()}}
