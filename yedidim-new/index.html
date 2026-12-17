@@ -1781,7 +1781,8 @@ var THHE=(function(){
     if(pendE&&!closed)push('ה');
     var s=out.map(function(o){return o.t}).join('').replace(/יי+/g,'י').replace(/וו+/g,'ו');
     if(s.length<2)return s;return s.replace(/נ$/,'ן').replace(/מ$/,'ם').replace(/צ$/,'ץ')}
-  function thHe(s){s=String(s==null?'':s);return /[ก-๛]/.test(s)?s.replace(/[ก-๛]+/g,word):s}
+  var ROLE={'ผู้ดูแล':'מפקח'}; /* 17.12: role words next to a name are translated, not sounded out */
+  function thHe(s){s=String(s==null?'':s);return /[ก-๛]/.test(s)?s.replace(/[ก-๛]+/g,function(w){return ROLE[w]||word(w)}):s}
   /* translate a text, keeping the given Thai names out of the dictionary and writing them in Hebrew letters */
   function protect(v,names,tx){var ph=[];
     names.forEach(function(nm){if(nm&&/[ก-๛]/.test(nm)&&v.indexOf(nm)>=0){v=v.split(nm).join('\u0001'+ph.length+'\u0002');ph.push(nm)}});
