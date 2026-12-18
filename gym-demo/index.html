@@ -248,6 +248,8 @@ h1,.fname{letter-spacing:-.01em}
 .fkg button,.fnav button{background:var(--card);color:var(--fg);border-color:var(--line)}
 .fkg input{color:var(--fg)}
 .fnav .fmu{flex:0 0 58px;border-color:#ff0033}
+.mrow2 .volb{width:auto;padding:0 14px;font:700 1rem var(--display);color:var(--fg);white-space:nowrap}
+.fnav .volb{border-color:var(--line)}
 .popx{position:fixed;top:30%;left:50%;transform:translateX(-50%);z-index:70;font:900 2rem var(--display);color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.6);pointer-events:none;animation:popx 1.4s ease-out forwards}
 @keyframes popx{0%{opacity:0;transform:translate(-50%,20px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
 .conf{position:fixed;z-index:69;width:10px;height:14px;border-radius:2px;pointer-events:none}
@@ -634,8 +636,8 @@ function rWork(){
       <label>ק״ג<input id="kgV" inputmode="decimal" placeholder="—" aria-label="משקל בק״ג" value="${esc(S.kg[x.e]||"")}"></label>
       <button id="kgP" aria-label="עוד 2.5 ק״ג">+</button></div>
     <button class="fmain" id="fMain"></button>
-    <div class="fnav"><button id="fPrev">→ הקודם</button><button class="fmu" id="fMusic" aria-label="מוזיקה לאימון">🎵</button><button id="fNext">הבא ←</button></div>`;
-  $("fMusic").onclick=music;
+    <div class="fnav"><button id="fPrev">→ הקודם</button><button class="fmu" id="fMusic" aria-label="מוזיקה לאימון">🎵</button><button class="fmu volb" id="fVol2" aria-label="עוצמת הקול של המאמן">${vol().n.split(" ")[0]}</button><button id="fNext">הבא ←</button></div>`;
+  $("fMusic").onclick=music;$("fVol2").onclick=()=>{volNext();$("fVol2").textContent=vol().n.split(" ")[0]};
   const kg=$("kgV"),bump=v=>{const n=Math.max(0,Math.round(((parseFloat(String(kg.value).replace(",","."))||0)+v)*2)/2);kg.value=n?String(n):"";S.kg[x.e]=kg.value;save()};
   $("kgM").onclick=()=>bump(-2.5);$("kgP").onclick=()=>bump(2.5);
   kg.oninput=()=>{S.kg[x.e]=kg.value;save()};
@@ -673,7 +675,9 @@ function intro(L,d){
     ${last?`<p class="last">האימון הקודם: ${esc(last.date)} · ${last.sets}/${last.total} סטים</p>`:""}
   </div>
   <button class="fmain gohot" id="fGo">🔥 יאללה, מתחילים</button>
-  <div class="mrow2"><button class="musb" id="fMus">🎵 הפעל מוזיקה לאימון</button></div>`;
+  <div class="mrow2"><button class="musb" id="fMus">🎵 הפעל מוזיקה לאימון</button><button class="musset volb" id="fVol" aria-label="עוצמת הקול של המאמן">${vol().n}</button></div>
+  <p class="last" style="text-align:center">הקול של המאמן (צפצופים וספירה) מוגדר ל"חזק" כדי שישמעו אותו מעל המוזיקה</p>`;
+  $("fVol").onclick=volNext;
   $("fGo").onclick=()=>{audioOn();BEGUN[S.day]=1;rWork();start("work")};
   $("fMus").onclick=music;
 }
@@ -740,9 +744,19 @@ $("finish").onclick=()=>{
 $("newbX").onclick=()=>{S.seenFocus=1;save();$("newb").hidden=true};
 
 /* ---------- timer ---------- */
-function beep(f,ms,n=1){if(!ac)return;for(let i=0;i<n;i++){const t=ac.currentTime+i*(ms+120)/1000,o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+ms/1000+.05)}}
-function say(t){try{if(!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="he-IL";speechSynthesis.speak(u)}catch(e){}}
+/* 18.12: cues must cut through music. Three levels: loud (default) / normal / silent.
+   Loud = square wave, higher pitch, through a compressor so it is as loud as the phone allows. */
+const VOLS=[{k:"loud",n:"🔊 חזק",g:1},{k:"norm",n:"🔉 רגיל",g:.45},{k:"off",n:"🔇 שקט",g:0}];
+const vol=()=>VOLS.find(v=>v.k===(S&&S.vol))||VOLS[0];
+function volNext(){const i=VOLS.indexOf(vol());S.vol=VOLS[(i+1)%VOLS.length].k;save();document.querySelectorAll(".volb").forEach(b=>b.textContent=vol().n);
+  audioOn();if(vol().g){beep(1500,160,2);say(vol().k==="loud"?"קול חזק":"קול רגיל")}}
+let comp=null;
+function beep(f,ms,n=1){const G=vol().g;if(!ac||!G)return;
+  if(!comp){comp=ac.createDynamicsCompressor();comp.threshold.value=-24;comp.ratio.value=8;comp.connect(ac.destination)}
+  const loud=vol().k==="loud";
+  for(let i=0;i<n;i++){const t=ac.currentTime+i*(ms+120)/1000,o=ac.createOscillator(),g=ac.createGain();o.type=loud?"square":"triangle";o.frequency.value=loud?f*1.3:f;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(loud?.9:G,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.connect(g).connect(comp);o.start(t);o.stop(t+ms/1000+.05)}}
+function say(t){if(!vol().g)return;try{if(!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="he-IL";u.volume=1;u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
 function start(p){
   const d=dayNow();paused=0;
   if(p==="work"){
