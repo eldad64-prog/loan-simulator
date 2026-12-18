@@ -650,7 +650,8 @@ function rWork(){
 const BEGUN={};let restN=0,totS=30;
 const REST_LINES=["נשימה עמוקה, ממשיכים 💨","שתה מים 💧","הסט הבא שלך הכי חזק 🔥","עוד קצת וזה שלך 💪","כל סט בונה אותך 🧱","גאה בך, ממשיכים ⚡"];
 const anyDone=()=>Object.keys(S.done).some(k=>k.startsWith(S.day+"_")&&S.done[k]);
-const MUSIC_DEF="https://music.youtube.com/search?q=workout+motivation+mix";
+/* YouTube Music "Workout Supermix": starts playing at once, mixed to each listener's own taste (18.12, Eldad: "תעשה אתה") */
+const MUSIC_DEF="https://music.youtube.com/watch?list=RDTMAK5uy_lYASLyO2RK1XMAg1Och0EWW1biH_JFTNk";
 function music(){audioOn();open(S.music||MUSIC_DEF,"_blank")}
 function setMusic(){const u=prompt("הדבק קישור לפלייליסט שלך ב־YouTube Music (או השאר ריק לברירת המחדל):",S.music||"");if(u===null)return;
   S.music=/^https:\/\/(music\.)?youtube\.com\/|^https:\/\/youtu\.be\//.test(u.trim())?u.trim():"";save();rWork()}
@@ -672,9 +673,9 @@ function intro(L,d){
     ${last?`<p class="last">האימון הקודם: ${esc(last.date)} · ${last.sets}/${last.total} סטים</p>`:""}
   </div>
   <button class="fmain gohot" id="fGo">🔥 יאללה, מתחילים</button>
-  <div class="mrow2"><button class="musb" id="fMus">🎵 מוזיקה לאימון</button><button class="musset" id="fMusSet" aria-label="בחירת פלייליסט">⚙️</button></div>`;
+  <div class="mrow2"><button class="musb" id="fMus">🎵 הפעל מוזיקה לאימון</button></div>`;
   $("fGo").onclick=()=>{audioOn();BEGUN[S.day]=1;rWork();start("work")};
-  $("fMus").onclick=music;$("fMusSet").onclick=setMusic;
+  $("fMus").onclick=music;
 }
 function ringSet(f){const r=$("rf");if(r)r.style.strokeDashoffset=String(100-100*Math.max(0,Math.min(1,f)))}
 function pop(t){const p=document.createElement("div");p.className="popx";p.textContent=t;document.body.appendChild(p);setTimeout(()=>p.remove(),1400);
