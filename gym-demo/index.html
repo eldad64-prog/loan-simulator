@@ -1,0 +1,665 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>אימון עם חברים</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1d2220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Heebo:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f3f4f1;--card:#fff;--fg:#1d2220;--muted:#68706b;--line:#dfe3de;--a:#d4572a;--a-soft:#fbe7dd;--b:#2b6f8f;--b-soft:#dcedf4;--c:#7a5a12;--c-soft:#f6ecd2;
+--done:#3c8a55;--done-soft:#dff0e4;--st:#5b4bb0;--st-soft:#e8e5f7;--display:"Rubik",system-ui,sans-serif;--body:"Heebo",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--body)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--st);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 190px;display:flex;flex-direction:column;gap:14px}
+h1{font:800 1.55rem/1.15 var(--display);margin:0}
+h2{font:700 1.08rem var(--display);margin:0}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.92rem}
+.demo{background:var(--st-soft);color:var(--st);font-size:.82rem;text-align:center;padding:5px 10px;font-weight:500}
+[hidden]{display:none!important}
+/* bottom nav */
+.nav{position:fixed;bottom:0;inset-inline:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:4px 8px calc(6px + env(safe-area-inset-bottom))}
+.nav button{border:0;background:none;color:var(--muted);font-size:.8rem;padding:4px;display:flex;flex-direction:column;align-items:center;gap:0}
+.nav button b{font-size:1.35rem;line-height:1.3}
+.nav button[aria-current="page"]{color:var(--fg);font-weight:700}
+/* chips */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+.chip{flex:none;font:700 .92rem var(--display);padding:8px 13px;border-radius:999px;border:2px solid var(--line);background:var(--card)}
+.chip small{font:400 .75rem var(--body);opacity:.75;margin-inline-start:4px}
+.chip[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+/* bank card */
+.list{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.bx{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:118px 1fr}
+.bx video{width:118px;height:148px;object-fit:cover;background:#0b0f1a;display:block}
+.bx .in{padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.bx .nm{font:700 1rem/1.25 var(--display);margin:0}
+.bx .who{font-size:.8rem;color:var(--muted)}
+.adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.add{font:700 .88rem var(--display);min-width:52px;height:40px;padding:0 10px;border-radius:10px;border:2px solid var(--dc);background:var(--card);color:var(--dc)}
+.add[aria-pressed="true"]{background:var(--dc);color:#fff}
+.zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}
+.zoom video{max-width:100%;max-height:78vh;border-radius:12px;background:#000}
+.zoom p{color:#fff;font:700 1.1rem var(--display);margin:0;text-align:center}
+.zoom button{font:700 1rem var(--display);padding:10px 22px;border-radius:12px;border:0;background:#fff;color:#000}
+/* plan */
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.day{flex:1 1 0;min-width:84px;font:700 1rem var(--display);padding:9px 6px;border-radius:12px;border:2px solid var(--dc);background:var(--card);color:var(--dc);line-height:1.2}
+.day small{display:block;font:400 .78rem var(--body)}
+.day[aria-pressed="true"]{background:var(--dc);color:#fff}
+.day.plus{flex:0 0 auto;min-width:64px;--dc:var(--muted);border-style:dashed}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.mrow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.mrow h2{color:var(--dc)}
+.mrow span{color:var(--muted);font-size:.85rem}
+.li{display:grid;grid-template-columns:46px 1fr auto auto;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--line)}
+.li img{width:46px;height:58px;object-fit:cover;border-radius:8px;background:#0b0f1a}
+.li p{margin:0;font-size:.92rem;line-height:1.25}
+.li p small{display:block;color:var(--muted);font-size:.78rem}
+.rm{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--muted)}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.li .step button{width:32px}
+.li .step output{min-width:30px}
+.step button{width:38px;height:40px;border:0;background:transparent;font:700 1.15rem var(--display)}
+.step output{min-width:46px;text-align:center;font:700 .95rem var(--display);font-variant-numeric:tabular-nums}
+.timers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.timers .box{align-items:center;text-align:center;gap:6px;padding:10px 8px}
+.timers small{color:var(--muted);font-size:.85rem}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--muted);background:transparent;width:100%}
+.go{font:800 1.12rem var(--display);padding:15px;border-radius:14px;border:0;background:var(--done);color:#fff;width:100%}
+.ghost{font:500 .9rem var(--body);padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);align-self:flex-start}
+.hint{background:var(--st-soft);border-radius:12px;padding:10px 12px;font-size:.88rem;margin:0}
+.note{color:var(--muted);font-size:.86rem;margin:0}
+/* workout */
+.grp{font:700 1.05rem var(--display);color:var(--dc);border-bottom:2px solid var(--dc);padding:6px 2px 4px;margin-top:4px}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.ex video{grid-column:1/-1;width:100%;aspect-ratio:4/5;max-width:320px;justify-self:center;object-fit:contain;background:#0b0f1a;border-radius:10px;margin-bottom:6px}
+.ex .num{font:800 1.35rem/1.1 var(--display);color:var(--dc)}
+.ex .nm{font:700 1.05rem var(--display);margin:0}
+.sets{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center}
+.set{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--muted);font:700 1rem var(--display)}
+.set.on{background:var(--done);border-color:var(--done);color:#fff}
+.kg{width:72px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-align:center}
+.ex.cur{outline:3px solid var(--dc);outline-offset:2px}
+.toast{min-height:1.3em;text-align:center;color:var(--done);font-weight:500;margin:0}
+.hcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:.9rem}
+.hcard b{font-family:var(--display)}
+/* timer bar */
+.tbar{position:fixed;inset-inline:0;bottom:62px;z-index:20;background:var(--card);border-top:3px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.1);padding:8px 12px}
+.tbar.work{border-top-color:var(--a);background:var(--a-soft)} .tbar.rest{border-top-color:var(--done);background:var(--done-soft)}
+.tin{max-width:560px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.tph{flex:1 0 100%;font:700 .98rem/1.2 var(--display)}
+.tph small{display:block;font:400 .78rem var(--body);color:var(--muted)}
+.tclock{font:800 2rem/1 var(--display);font-variant-numeric:tabular-nums;margin-inline-end:auto}
+.tbar button{font:700 1rem var(--display);min-width:48px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+.tbar #tGo{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+/* welcome */
+.welcome{min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;max-width:460px;margin:0 auto;padding:24px 18px}
+.welcome h1{font-size:2rem}
+.welcome label{font-weight:500}
+.welcome input{width:100%;height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:0 14px;font-size:1.05rem}
+.pick{display:grid;gap:10px}
+.pick button{text-align:start;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card)}
+.pick button b{display:block;font:700 1.05rem var(--display)}
+.pick button span{color:var(--muted);font-size:.88rem}
+.pick button[aria-pressed="true"]{border-color:var(--done);box-shadow:inset 0 0 0 1px var(--done)}
+.badge{align-self:flex-start;background:var(--fg);color:var(--bg);font:700 .85rem var(--display);padding:4px 10px;border-radius:999px}
+.nav.four{grid-template-columns:repeat(4,1fr)}
+.nav button{position:relative}
+.dot{position:absolute;top:0;inset-inline-start:calc(50% + 8px);min-width:20px;height:20px;border-radius:999px;background:var(--a);color:#fff;font:700 .72rem/20px var(--display);padding:0 5px}
+.mem{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.mem.p{border:2px solid var(--a);background:var(--a-soft)}
+.mem .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.mem b{font:700 1.05rem var(--display)}
+.mem small{color:var(--muted);font-size:.82rem}
+.mem .acts{display:flex;gap:8px;flex-wrap:wrap}
+.mem .acts button{font:700 .92rem var(--display);height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.mem .acts .ok{background:var(--done);border-color:var(--done);color:#fff}
+/* guide popup */
+.gd{position:fixed;inset:0;z-index:60;background:rgba(29,34,32,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.gd .sh{background:var(--card);border-radius:20px;max-width:460px;width:100%;max-height:calc(100vh - 24px);overflow-y:auto;padding:20px 18px 16px;display:flex;flex-direction:column;gap:12px;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+.gd h2{font:800 1.35rem/1.2 var(--display)}
+.gd .intro{margin:0;font-size:.98rem}
+.gd ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;counter-reset:g}
+.gd li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;font-size:.92rem;line-height:1.4;counter-increment:g}
+.gd li::before{content:counter(g);width:30px;height:30px;border-radius:50%;background:var(--fg);color:var(--bg);font:700 .95rem/30px var(--display);text-align:center}
+.gd li b{font-family:var(--display)}
+.gd label{display:flex;gap:8px;align-items:center;font-size:.88rem;color:var(--muted)}
+.gd input{width:20px;height:20px;accent-color:var(--done)}
+.helpb{position:fixed;top:10px;inset-inline-end:10px;z-index:25;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);font:700 1.05rem var(--display);color:var(--muted)}
+@media (min-width:600px){.gd{align-items:center}}
+/* ---------- 18.12 simpler + more accessible: bigger type, calmer screens, workout = one exercise at a time ---------- */
+:root{--fg:#161a18;--muted:#4f5752;--line:#cfd5cf;--a:#c4481c;--done:#2f7a47;--b:#215f7c}
+body{font-size:18px}
+.wrap{gap:18px;padding-top:20px}
+h1{font-size:1.7rem}
+.sub{font-size:1rem}
+.nav{padding-top:6px}.nav button{font-size:.92rem;padding:6px 4px}.nav button b{font-size:1.6rem}
+.chip{font-size:1.02rem;padding:11px 16px}
+.bx{grid-template-columns:120px 1fr}.bx .nm{font-size:1.08rem}.bx .who{font-size:.9rem}
+.add{height:50px;min-width:64px;font-size:1rem;border-radius:12px}
+.day{padding:12px 6px;font-size:1.08rem}.day small{font-size:.85rem}
+.li{grid-template-columns:52px 1fr 44px;grid-template-areas:"im nm rm" "im st st";gap:8px 12px;padding-top:12px}.li img{grid-area:im;width:52px;height:64px}
+.li p{grid-area:nm}.li .rm{grid-area:rm}.li .step{grid-area:st;justify-self:start}
+.li p small{display:none}.li .step::before{content:"סטים";padding:0 10px;color:var(--muted);font-size:.95rem}.li p{font-size:1rem}.li p small{font-size:.85rem}
+.step button,.li .step button{width:44px;height:48px;font-size:1.35rem}.step output{font-size:1.05rem}
+.rm{width:44px;height:44px;font-size:1.05rem}
+.go{font-size:1.25rem;padding:18px;border-radius:16px}
+.ghost{font-size:1rem;padding:12px 16px}
+.hint,.note{font-size:.98rem}
+.helpb{width:44px;height:44px;font-size:1.2rem}
+/* workout focus */
+.fhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fhead h1{color:var(--dc)}
+.fhead span{font:700 1.08rem var(--display);color:var(--muted)}
+.fprog{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.fprog i{display:block;height:100%;background:var(--dc);transition:width .3s}
+.demob~.helpb,body:has(.demob) .helpb{top:44px}
+#v-work{gap:12px}
+.fvid{width:100%;height:170px;object-fit:contain;background:#0b0f1a;border-radius:18px;display:block}
+.fph{height:120px;border-radius:18px;background:#0b0f1a;color:#c9d0cc;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:1rem}
+.fname{font:800 1.55rem/1.2 var(--display);margin:0}
+.fsets{display:flex;gap:10px}
+.fsets button{flex:1;height:22px;border-radius:99px;border:0;background:var(--line);padding:0}
+.fsets button.on{background:var(--done)}
+.fsetl{font:700 1.15rem var(--display);color:var(--muted);margin:-6px 0 0}
+.fclock{border-radius:22px;padding:12px 14px;text-align:center;background:var(--card);border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:2px}
+.fclock small{font:700 1.1rem var(--display);color:var(--muted)}
+.fclock b{font:800 3.8rem/1 var(--display);font-variant-numeric:tabular-nums}
+.fclock.work{background:var(--a-soft);border-color:var(--a)}.fclock.work small{color:var(--a)}
+.fclock.rest{background:var(--done-soft);border-color:var(--done)}.fclock.rest small{color:var(--done)}
+.fpause{border:0;background:none;font:700 1rem var(--display);color:var(--muted);padding:6px 12px;text-decoration:underline}
+.fkg{display:grid;grid-template-columns:76px 1fr 76px;gap:10px;align-items:center}
+.fkg button{height:76px;border-radius:18px;border:2px solid var(--line);background:var(--card);font:800 2.1rem var(--display)}
+.fkg label{display:flex;flex-direction:column;align-items:center;font-size:.95rem;color:var(--muted)}
+.fkg input{width:100%;max-width:150px;height:60px;border:0;background:transparent;text-align:center;font:800 2.4rem var(--display);color:var(--fg)}
+.fmain{height:76px;border:0;border-radius:20px;background:var(--fg);color:#fff;font:800 1.4rem var(--display);width:100%}
+.fmain.rest{background:var(--done)}
+.fnav{display:flex;justify-content:space-between;gap:12px}
+.fnav button{flex:1;height:58px;border-radius:16px;border:2px solid var(--line);background:var(--card);font:700 1.08rem var(--display)}
+.fnav button:disabled{opacity:.35}
+.fdays{display:flex;gap:8px;padding-inline-end:52px}.fdays .day{min-width:0;padding:9px 6px}.fdays .day small{display:none}
+.newb{background:var(--st-soft);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;font-size:1rem}
+.newb button{border:0;background:none;font-size:1.3rem;line-height:1;color:var(--muted);padding:2px 6px}
+.demob{background:#fff4c9;color:#5c4500;text-align:center;font:500 .95rem var(--body);padding:8px 12px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.gd .sh{animation:none}}
+</style></head><body>
+<section class="welcome" id="locked" hidden>
+  <h1>אימון עם חברים</h1>
+  <p class="sub" style="font-size:1rem">האפליקציה פתוחה בהזמנה בלבד. כדי להיכנס פותחים את קישור ההזמנה שקיבלת.</p>
+</section>
+<section class="welcome" id="pending" hidden>
+  <span class="badge">⏳ ממתין לאישור</span>
+  <h1 id="pTitle">נרשמת, תודה!</h1>
+  <p class="sub" style="font-size:1rem" id="pText">אלדד מאשר כל מתאמן חדש באופן אישי. ברגע שתאושר, הבנק, הסרטונים והתוכנית שבחרת ייפתחו לך כאן.</p>
+  <button class="go" id="pTell" style="background:#25a35a">📲 שלח לאלדד שנרשמתי</button>
+  <button class="go" id="pCheck" style="background:transparent;color:inherit;border:2px solid currentColor;margin-top:10px">בדוק אם אושרתי</button>
+  <p class="note" id="pNote" role="status"></p>
+</section>
+<section class="welcome" id="loading"><p class="sub" style="text-align:center">טוען…</p></section>
+
+<!-- welcome / invite -->
+<section class="welcome" id="welcome" hidden>
+  <span class="badge">🎟 הוזמנת ע״י אלדד</span>
+  <h1>אימון עם חברים</h1>
+  <p class="sub" style="font-size:1rem">בונים לעצמך תוכנית מבנק של תרגילים עם סרטונים, ומתאמנים עם טיימר שסופר עבודה ומנוחה.</p>
+  <label for="wName">איך לקרוא לך?</label>
+  <input id="wName" autocomplete="given-name" placeholder="השם שלך">
+  <div class="pick" role="group" aria-label="איך להתחיל">
+    <button data-t="eldad" aria-pressed="true"><b>להתחיל מהתוכנית של אלדד</b><span>A ו־B מוכנים. אפשר לשנות הכול אחר כך.</span></button>
+    <button data-t="empty" aria-pressed="false"><b>לבנות לבד מאפס</b><span>בוחרים תרגילים מהבנק לכל יום.</span></button>
+  </div>
+  <button class="go" id="wGo">יאללה, מתחילים</button>
+  <p class="note" id="wErr" role="alert" style="color:#b3261e"></p>
+</section>
+
+<main id="app" hidden>
+  <!-- BANK -->
+  <section class="wrap" id="v-bank">
+    <header><h1>בנק תרגילים</h1><p class="sub">לכל שריר תרגילים עם סרטון. לוחצים על יום כדי להוסיף אליו את התרגיל.</p></header>
+    <div class="chips" id="mChips" role="group" aria-label="שריר"></div>
+    <ul class="list" id="bankList"></ul>
+  </section>
+
+  <!-- PLAN -->
+  <section class="wrap" id="v-plan" hidden>
+    <header><h1 id="planTitle">התוכנית שלי</h1><p class="sub">בוחרים תרגילים לכל יום, כמה סטים, וזמני עבודה ומנוחה.</p></header>
+    <button class="ghost" id="install" hidden>📲 התקן כאפליקציה בטלפון</button>
+    <div class="days" id="planDays" role="group" aria-label="יום"></div>
+    <div id="planBody" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <!-- WORKOUT -->
+  <section class="wrap" id="v-work" hidden style="padding-bottom:110px">
+    <div class="newb" id="newb" hidden><span><b>חדש:</b> מסך אימון פשוט. תרגיל אחד בכל פעם, טיימר גדול, וק״ג בכפתורים. לוחצים על הכפתור הגדול, והשאר קורה לבד.</span><button id="newbX" aria-label="סגור">✕</button></div>
+    <div class="days fdays" id="workDays" role="group" aria-label="יום"></div>
+    <div class="fhead"><h1 id="workTitle">אימון</h1><span id="fPos"></span></div>
+    <div class="fprog" aria-hidden="true"><i id="fProg"></i></div>
+    <div id="workList" style="display:flex;flex-direction:column;gap:16px"></div>
+    <button class="go" id="finish">✅ סיימתי אימון</button>
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+    <div id="hist" style="display:flex;flex-direction:column;gap:8px"></div>
+    <p class="note" id="syncNote"></p>
+  </section>
+
+  <!-- ADMIN (owner only) -->
+  <section class="wrap" id="v-admin" hidden>
+    <header><h1>מתאמנים</h1><p class="sub">כל מי שנרשם מחכה לאישור שלך. רק מאושרים רואים את הסרטונים ושומרים בענן.</p></header>
+    <button class="go" id="invite" style="background:#25a35a">📨 הזמן חבר בוואטסאפ</button>
+    <div id="admList" style="display:flex;flex-direction:column;gap:10px"></div>
+    <button class="ghost" id="admRefresh">↻ רענן</button>
+  </section>
+
+  <nav class="nav" aria-label="ניווט">
+    <button data-v="bank"><b>📚</b>בנק תרגילים</button>
+    <button data-v="plan"><b>🗓</b>התוכנית שלי</button>
+    <button data-v="work"><b>💪</b>אימון</button>
+    <button data-v="admin" id="navAdm" hidden><b>👥</b>מתאמנים<span class="dot" id="admDot" hidden></span></button>
+  </nav>
+</main>
+
+<div class="gd" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="gT"><div class="sh">
+  <h2 id="gT">ברוך הבא לאימון עם חברים</h2>
+  <p class="intro">כאן בונים לעצמך תוכנית אימון מבנק תרגילים לפי שריר, ולכל תרגיל יש סרטון שמראה איך עושים אותו. באימון עצמו טיימר עם צפצופים וקול סופר לך עבודה ומנוחה, וכל מה שתבנה נשמר בענן ורק אצלך.</p>
+  <h2 style="font-size:1.05rem">איך מתחילים</h2>
+  <ol>
+    <li><span><b>📚 בנק תרגילים:</b> בוחרים שריר למעלה, לוחצים על סרטון כדי להגדיל, ולוחצים <b>+ A</b> או <b>+ B</b> כדי להוסיף את התרגיל ליום.</span></li>
+    <li><span><b>🗓 התוכנית שלי:</b> לכל תרגיל קובעים כמה סטים (− +) או מוחקים ב־✕. למטה קובעים זמן עבודה וזמן מנוחה. אפשר להוסיף יום C ו־D.</span></li>
+    <li><span><b>💪 אימון:</b> רואים תרגיל אחד בכל פעם. לוחצים על הכפתור הגדול <b>▶ התחל סט</b>. הטיימר סופר סט, עובר למנוחה וממשיך לבד לסט ולתרגיל הבא.</span></li>
+    <li><span>קובעים ק״ג בכפתורים <b>− +</b>, ובסוף לוחצים <b>✅ סיימתי אימון</b> כדי לשמור אותו ביומן.</span></li>
+    <li><span>כדאי להתקין בטלפון: בתפריט הדפדפן בוחרים "הוספה למסך הבית", או לוחצים על <b>📲 התקן</b> אם הוא מופיע.</span></li>
+  </ol>
+  <label><input type="checkbox" id="gHide"> לא להציג שוב בכניסה</label>
+  <button class="go" id="gOk">הבנתי, בוא נתחיל</button>
+  <p class="note" style="text-align:center">אפשר לפתוח את המדריך שוב בכפתור ? למעלה.</p>
+</div></div>
+<button class="helpb" id="helpb" hidden aria-label="מדריך שימוש">?</button>
+
+<div class="zoom" id="zoom" hidden role="dialog" aria-modal="true"><video id="zv" autoplay loop muted playsinline></video><p id="zn"></p><button id="zc">סגור</button></div>
+
+<script>
+const BANK=[
+ {k:"chest",n:"חזה",ex:[["64","לחיצת חזה עם משקולות"],["60","לחיצה צמודה עם משקולות בשיפוע שלילי"],["61","פרפר עם משקולות בשיפוע שלילי"],["62","פרפר מלמטה למעלה בישיבה"],["63","לחיצה צרה עם משקולות"]]},
+ {k:"back",n:"גב",ex:[["12","פולי עליון אחיזה רחבה"],["13","פולי עליון אחיזה צרה"],["14","חתירה בישיבה בכבל"],["49","חתירה ביד אחת עם משקולת"]]},
+ {k:"sh",n:"כתפיים",ex:[["91","לחיצת כתפיים עם משקולות בישיבה"],["90","הרחקה לצדדים עם משקולות בישיבה"],["93","הרמה קדמית עם משקולות בישיבה"],["94","פרפר הפוך בהטיה קדימה (כתף אחורית)"],["95","לחיצת ארנולד"]]},
+ {k:"bi",n:"יד קדמית",ex:[["80","כפיפת מרפקים עם מוט EZ"],["81","כפיפת פטישים בעמידה"],["82","כפיפת מרפקים באחיזה רחבה עם משקולות"],["83","כפיפה הפוכה עם מוט EZ"],["84","כפיפת מרפקים עם סיבוב כף היד"]]},
+ {k:"tri",n:"יד אחורית",ex:[["85","פשיטת מרפקים בכבל עם חבל"],["86","פשיטת מרפקים בכבל עם מוט ישר"],["87","פשיטת מרפקים מעל הראש בכבל"],["88","פשיטת מרפקים בכבל באחיזה הפוכה"],["89","פשיטת מרפקים בכבל באחיזה צרה"]]},
+ {k:"legs",n:"רגליים",ex:[["28","לחיצת רגליים: ברוחב כתפיים (כל הרגל)"],["30","לחיצת רגליים: גבוה על הפלטה (ישבן ואחורי ירך)"],["29","לחיצת רגליים: נמוך על הפלטה (קדמת הירך)"],["26","לחיצת רגליים: רחב, אצבעות החוצה (ירך פנימית)"],["27","לחיצת רגליים: רגליים צמודות (צד הירך)"]]},
+ {k:"abs",n:"בטן",ex:[["40","הרמת ברכיים בתלייה"],["41","כפיפות בטן בכבל בכריעה"],["42","כפיפות בטן אלכסוניות (אופניים)"],["43","פלאנק"]]}
+];
+const EX={};BANK.forEach(m=>m.ex.forEach(([id,n])=>EX[id]={id,n,m:m.k,mn:m.n}));
+const DC=["var(--a)","var(--b)","var(--c)","var(--st)"];
+const TEMPLATE=()=>({days:[
+  {name:"A",work:30,rest:30,items:[["85",3],["86",3],["87",3],["91",3],["90",3],["94",3],["12",3],["13",3],["14",3],["43",3],["80",3],["82",3],["81",3]].map(([e,s])=>({e,s}))},
+  {name:"B",work:30,rest:30,items:[["64",3],["60",3],["61",3],["63",3],["28",3],["30",3],["29",3],["41",3],["84",3],["83",3],["81",3]].map(([e,s])=>({e,s}))}]});
+const EMPTY=()=>({days:[{name:"A",work:30,rest:30,items:[]},{name:"B",work:30,rest:30,items:[]}]});
+/* ---------- cloud: invite-only, anonymous sign-in, private media (Supabase, gym_ objects only) ---------- */
+const SB=supabase.createClient("https://ybwxcpblvsrjbazdueya.supabase.co","sb_publishable_gAEmxJmMZPI8Yv_BaXfUpg_MfPxWo4B",{auth:{persistSession:true,autoRefreshToken:true,storageKey:"gymf.auth"}});
+/* demo copy (GitHub Pages / local test): no cloud, no clips, nothing leaves the phone */
+const DEMO=/github\.io$|^127\.0\.0\.1$|^localhost$/.test(location.hostname);
+const LS=DEMO?"gymf.demo":"gymf.state";
+let S=null,UID=null,MEDIA={};
+try{S=JSON.parse(localStorage.getItem(LS)||"null")}catch(e){}
+let pushT=null;
+const save=()=>{
+  if(!S)return;S.at=Date.now();
+  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+  clearTimeout(pushT);pushT=setTimeout(push,1500);
+};
+async function push(){
+  if(!UID||!S)return;
+  const {error}=await SB.from("gym_state").upsert({uid:UID,data:S,updated_at:new Date().toISOString()});
+  const n=$("syncNote");if(n)n.textContent=error?"לא נשמר בענן כרגע (אין חיבור). נשמר בטלפון ויישלח שוב.":"✓ נשמר בענן";
+}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mu=f=>MEDIA[f]||"";
+const vid=(id,cls="")=>`<video class="${cls}" src="${mu(id+".webm")}" poster="${mu(id+".jpg")}" autoplay loop muted playsinline preload="metadata" aria-label="${esc(EX[id].n)}" data-id="${id}"></video>`;
+const playAll=root=>root.querySelectorAll("video").forEach(v=>{v.muted=true;const p=v.play();if(p)p.catch(()=>{})});
+async function loadMedia(){
+  const files=[];Object.keys(EX).forEach(id=>files.push(id+".jpg",id+".webm"));
+  const {data,error}=await SB.storage.from("gym-media").createSignedUrls(files,60*60*24*7);
+  if(error||!data)return false;
+  data.forEach(x=>{if(x.signedUrl)MEDIA[x.path]=x.signedUrl});
+  return true;
+}
+const scr=id=>["locked","loading","welcome","pending"].forEach(x=>$(x).hidden=x!==id);
+let OWNER=false;
+async function myStatus(){
+  const r=await SB.rpc("gym_my_status");
+  if(!r.error)return r.data; /* null = not joined yet */
+  const m=await SB.rpc("gym_is_member");return m.data?"approved":null; /* before the approval migration */
+}
+function showPending(st){
+  scr("pending");
+  const closed=st==="rejected"||st==="suspended";
+  $("pTitle").textContent=closed?"הגישה סגורה כרגע":`נרשמת${S&&S.name?", "+S.name:""}, תודה!`;
+  $("pText").textContent=closed?"הגישה שלך לאפליקציה לא פעילה כרגע. אפשר לדבר עם אלדד אם זו טעות.":"אלדד מאשר כל מתאמן חדש באופן אישי. שלח לו הודעה קצרה בוואטסאפ (היא כבר מוכנה, רק לוחצים שלח), וברגע שתאושר הבנק, הסרטונים והתוכנית ייפתחו לך כאן.";
+  $("pCheck").hidden=closed;$("pTell").hidden=closed;
+  document.querySelector("#pending .badge").textContent=closed?"⛔ לא פעיל":"⏳ ממתין לאישור";
+}
+/* new registrant → WhatsApp to Eldad's business number with a ready message */
+const ELDAD_WA="66839172585";
+function tellEldad(){
+  const t=encodeURIComponent(`היי אלדד, נרשמתי לאפליקציית האימון בשם ${S&&S.name?S.name:""} ומחכה לאישור שלך. תודה!`);
+  location.href=`https://wa.me/${ELDAD_WA}?text=${t}`;
+}
+$("pTell").onclick=tellEldad;
+$("pCheck").onclick=async()=>{
+  const b=$("pCheck");b.disabled=true;$("pNote").textContent="בודק…";
+  try{const st=await myStatus();if(st==="approved"){$("pNote").textContent="";await boot();return}showPending(st);$("pNote").textContent="עוד לא אושרת. נסה שוב בעוד קצת."}
+  catch(e){$("pNote").textContent="אין חיבור. נסה שוב."}
+  finally{b.disabled=false}
+};
+
+/* ---------- welcome / join ---------- */
+const urlCode=new URLSearchParams(location.search).get("c");
+if(urlCode)try{localStorage.setItem("gymf.code",urlCode)}catch(e){}
+let tpl="eldad";
+document.querySelectorAll(".pick button").forEach(b=>b.onclick=()=>{tpl=b.dataset.t;document.querySelectorAll(".pick button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+$("wGo").onclick=async()=>{
+  const btn=$("wGo"),err=$("wErr"),name=$("wName").value.trim();
+  if(!name){err.textContent="כתוב את השם שלך כדי שנדע מי מתאמן.";$("wName").focus();return}
+  const label=btn.textContent;btn.disabled=true;btn.textContent="מתחבר…";err.textContent="";
+  try{
+    let {data:{session}}=await SB.auth.getSession();
+    if(!session){const r=await SB.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
+    const code=localStorage.getItem("gymf.code")||"";
+    const {data:ok,error}=await SB.rpc("gym_join",{p_code:code,p_name:name});
+    if(error)throw error;
+    if(!ok){err.textContent="קוד ההזמנה לא תקף או שנגמרו בו המקומות. בקש מאלדד קישור חדש.";return}
+    UID=session.user.id;
+    S=Object.assign(tpl==="eldad"?TEMPLATE():EMPTY(),{name,muscle:"chest",view:tpl==="eldad"?"plan":"bank",day:0,done:{},kg:{},log:[]});
+    if(code.trim().toUpperCase()==="ELDAD-OWN")S.view="admin";
+    S.at=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+    const st=await myStatus();
+    if(st!=="approved"){showPending(st);if(st==="pending")setTimeout(tellEldad,1200);return}
+    await boot();
+  }catch(e){err.textContent="משהו נכשל בחיבור. בדוק אינטרנט ונסה שוב."}
+  finally{btn.disabled=false;btn.textContent=label}
+};
+function enter(){["locked","loading","welcome","pending"].forEach(x=>$(x).hidden=true);$("app").hidden=false;$("helpb").hidden=false;
+  $("navAdm").hidden=!OWNER;document.querySelector(".nav").classList.toggle("four",OWNER);
+  if(!OWNER&&S.view==="admin")S.view="plan";
+  show(S.view||"plan");if(OWNER)admCount();if(!S.noGuide&&!guidedNow)guide()}
+/* ---------- owner: approve trainees ---------- */
+const stName={pending:"⏳ ממתין לאישור",approved:"✅ מאושר",rejected:"⛔ נדחה",suspended:"⏸ מושהה"};
+const fd=v=>v?new Date(v).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}):"עוד לא";
+async function admCount(){const {data}=await SB.rpc("gym_admin_list");const n=(data||[]).filter(x=>x.status==="pending").length;$("admDot").hidden=!n;$("admDot").textContent=n;return data||[]}
+async function rAdmin(){
+  const L=$("admList");L.innerHTML=`<p class="note">טוען…</p>`;
+  let rows;try{rows=await admCount()}catch(e){L.innerHTML=`<p class="note">אין חיבור. נסה רענון.</p>`;return}
+  rows=rows.filter(r=>r.uid!==UID);
+  if(!rows.length){L.innerHTML=`<p class="hint">עוד אין מתאמנים. לוחצים "הזמן חבר", וכל מי שנרשם יופיע כאן לאישור.</p>`;return}
+  L.innerHTML=rows.map(r=>{
+    const a=r.status==="pending"?`<button class="ok" data-u="${r.uid}" data-s="approved">✅ אשר</button><button data-u="${r.uid}" data-s="rejected">⛔ דחה</button>`
+      :r.status==="approved"?`<button data-u="${r.uid}" data-s="suspended" data-c="1">⏸ השהה</button>`
+      :`<button class="ok" data-u="${r.uid}" data-s="approved">✅ החזר</button>`;
+    return `<div class="mem${r.status==="pending"?" p":""}"><div class="top"><b>${esc(r.name||"בלי שם")}</b><small>${stName[r.status]||r.status}</small></div>
+      <small>נרשם: ${fd(r.joined_at)} · פעילות אחרונה: ${r.status==="approved"?fd(r.last_active):"—"} · אימונים: ${r.workouts}</small>
+      <div class="acts">${a}</div></div>`}).join("");
+  L.querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{
+    const name=b.closest(".mem").querySelector("b").textContent;
+    if(b.dataset.c&&!confirm(`להשהות את ${name}? הוא לא יוכל להיכנס עד שתחזיר אותו.`))return;
+    b.disabled=true;
+    const {error}=await SB.rpc("gym_admin_set",{p_uid:b.dataset.u,p_status:b.dataset.s});
+    if(error){alert("העדכון נכשל. נסה שוב.");b.disabled=false;return}
+    rAdmin();
+    if(b.dataset.s==="approved"&&b.closest(".mem").classList.contains("p"))waShare(`היי ${name}, תהליך ההרשמה עבר בהצלחה ואישרתי אותך! אפשר להיכנס לאפליקציה (אם מסך ההמתנה עוד פתוח, לוחצים "בדוק אם אושרתי").\n\nאשמח מאוד לקבל ממך הארות, דברים שלא עבדו ובקשות לעדכונים באפליקציה. פשוט כותבים לי כאן, ואני מעדכן.`);
+  });
+}
+$("admRefresh").onclick=rAdmin;
+/* invite a friend: opens WhatsApp Business (Android) with a ready message; other phones get the normal WhatsApp link */
+const INVITE_TXT="היי! 💪 בניתי אפליקציית אימון קטנה לחברים: בנק תרגילים עם סרטונים, תוכנית שבונים לבד, וטיימר שסופר סטים ומנוחה.\nאשמח שתנסה ותגיד לי מה דעתך 🙏\n\nלהרשמה: https://gym-with-friends.netlify.app/?c=GYM-7K4Q\n(אחרי ההרשמה אני מאשר אותך ונכנסים)";
+function waShare(txt){
+  const t=encodeURIComponent(txt);
+  if(/Android/i.test(navigator.userAgent))location.href=`intent://send?text=${t}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent("https://wa.me/?text="+t)};end`;
+  else open("https://wa.me/?text="+t,"_blank");
+}
+$("invite").onclick=()=>waShare(INVITE_TXT);
+let guidedNow=false; /* shown once already in this visit (e.g. on the welcome screen) */
+function guide(){guidedNow=true;$("gHide").checked=!!(S&&S.noGuide);$("gHide").parentElement.hidden=!S;$("guide").hidden=false;$("gOk").focus()}
+$("gOk").onclick=()=>{if(S){S.noGuide=$("gHide").checked;save()}$("guide").hidden=true};
+$("helpb").onclick=guide;
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("guide").hidden)$("gOk").click()});
+async function boot(){
+  scr("loading");
+  if(DEMO){
+    if(!S)S=Object.assign(TEMPLATE(),{name:"אורח",muscle:"chest",view:"work",day:0,done:{},kg:{},log:[]});
+    const bn=document.createElement("div");bn.className="demob";bn.textContent="גרסת הדגמה · בלי סרטונים · שום דבר לא נשמר בענן";document.body.prepend(bn);
+    OWNER=false;enter();return}
+  try{
+    const {data:{session}}=await SB.auth.getSession();
+    if(session){
+      const st=await myStatus();
+      if(st&&st!=="approved"){showPending(st);return}
+      if(st==="approved"){
+        UID=session.user.id;
+        const {data:row}=await SB.from("gym_state").select("data,updated_at").eq("uid",UID).maybeSingle();
+        if(row&&row.data&&(!S||(row.data.at||0)>(S.at||0)))S=row.data;
+        if(S){const o=await SB.rpc("gym_is_owner");OWNER=!o.error&&!!o.data;await loadMedia();enter();save();return}
+      }
+    }
+  }catch(e){
+    if(S){enter();return} /* offline: keep working from the phone copy */
+  }
+  const code=localStorage.getItem("gymf.code");
+  if(code){
+    scr("welcome");$("wName").value=(S&&S.name)||"";
+    if(code.trim().toUpperCase()==="ELDAD-OWN"){ /* owner entry: no friend wording, no friend guide */
+      document.querySelector("#welcome .badge").textContent="👑 כניסת מנהל";
+      document.querySelector("#welcome h1").textContent="שלום אלדד";
+      document.querySelector("#welcome .sub").textContent="זו הכניסה שלך כמנהל. מכאן מאשרים כל מתאמן שנרשם, רואים מי פעיל, ומתאמנים עם התוכנית שלך.";
+      document.querySelector("#welcome .pick").hidden=true;tpl="eldad";
+      if(!$("wName").value)$("wName").value="אלדד";
+      $("wGo").textContent="כניסה לניהול";guidedNow=true;
+    }else guide();
+  }else scr("locked");
+}
+
+/* ---------- views ---------- */
+function show(v){
+  S.view=v;save();
+  ["bank","plan","work","admin"].forEach(x=>$("v-"+x).hidden=x!==v);
+  document.querySelectorAll(".nav button").forEach(b=>b.dataset.v===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  if(v!=="work")timerStop(true);
+  ({bank:rBank,plan:rPlan,work:rWork,admin:rAdmin})[v]();
+  scrollTo(0,0);
+}
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+const dayColor=i=>DC[i%DC.length];
+const inDay=(d,id)=>d.items.findIndex(x=>x.e===id);
+
+/* ---------- bank ---------- */
+function rBank(){
+  $("mChips").innerHTML=BANK.map(m=>`<button class="chip" data-m="${m.k}" aria-pressed="${m.k===S.muscle}">${m.n}<small>${m.ex.length}</small></button>`).join("");
+  $("mChips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{S.muscle=c.dataset.m;save();rBank()});
+  const m=BANK.find(x=>x.k===S.muscle)||BANK[0];
+  $("bankList").innerHTML=m.ex.map(([id,n])=>`<li class="bx">${vid(id)}<div class="in"><p class="nm">${esc(n)}</p><span class="who">▶ לוחצים על הסרטון להגדלה</span>
+    <div class="adds">${S.days.map((d,i)=>{const on=inDay(d,id)>=0;return `<button class="add" style="--dc:${dayColor(i)}" data-id="${id}" data-d="${i}" aria-pressed="${on}" aria-label="${on?"הסר מיום":"הוסף ליום"} ${esc(d.name)}">${on?"✓":"+"} ${esc(d.name)}</button>`}).join("")}</div></div></li>`).join("");
+  $("bankList").querySelectorAll(".add").forEach(b=>b.onclick=()=>{
+    const d=S.days[+b.dataset.d],i=inDay(d,b.dataset.id);
+    if(i>=0)d.items.splice(i,1);else d.items.push({e:b.dataset.id,s:3});
+    save();rBank();
+  });
+  $("bankList").querySelectorAll("video").forEach(v=>v.onclick=()=>zoom(v.dataset.id));
+  playAll($("bankList"));
+}
+function zoom(id){$("zv").src=mu(id+".webm");$("zn").textContent=EX[id].n;$("zoom").hidden=false;$("zv").play().catch(()=>{});$("zc").focus()}
+$("zc").onclick=()=>{$("zoom").hidden=true;$("zv").removeAttribute("src")};
+$("zoom").onclick=e=>{if(e.target.id==="zoom")$("zc").click()};
+
+/* ---------- plan ---------- */
+function dayTabs(el,onPick){
+  el.innerHTML=S.days.map((d,i)=>`<button class="day" style="--dc:${dayColor(i)}" data-i="${i}" aria-pressed="${i===S.day}">יום ${esc(d.name)}<small>${d.items.length} תרגילים</small></button>`).join("");
+  el.querySelectorAll(".day").forEach(b=>b.onclick=()=>{S.day=+b.dataset.i;save();onPick()});
+}
+function rPlan(){
+  $("planTitle").textContent=S.name?`התוכנית של ${S.name}`:"התוכנית שלי";
+  if(S.day>=S.days.length)S.day=0;
+  dayTabs($("planDays"),rPlan);
+  if(S.days.length<4){const p=document.createElement("button");p.className="day plus";p.innerHTML="+ יום";p.onclick=()=>{
+    const n="ABCD"[S.days.length];S.days.push({name:n,work:30,rest:30,items:[]});S.day=S.days.length-1;save();rPlan()};$("planDays").appendChild(p)}
+  const d=S.days[S.day],col=dayColor(S.day),body=$("planBody");
+  let h="";
+  const order=[...new Set(d.items.map(x=>EX[x.e].m))].map(k=>BANK.find(m=>m.k===k));
+  order.forEach(m=>{
+    const its=d.items.map((x,i)=>({...x,i})).filter(x=>EX[x.e].m===m.k);
+    if(!its.length)return;
+    h+=`<div class="box" style="--dc:${col}"><div class="mrow"><h2>${m.n}</h2><span>${its.length} מתוך ${m.ex.length}</span></div>`+
+      its.map(x=>`<div class="li"><img src="${mu(x.e+".jpg")}" alt=""><p>${esc(EX[x.e].n)}<small>סטים</small></p>
+        <div class="step"><button data-a="-" data-i="${x.i}" aria-label="פחות סטים">−</button><output>${x.s}</output><button data-a="+" data-i="${x.i}" aria-label="עוד סט">+</button></div>
+        <button class="rm" data-rm="${x.i}" aria-label="הסר תרגיל">✕</button></div>`).join("")+`</div>`;
+  });
+  if(!d.items.length)h+=`<p class="hint">יום ${esc(d.name)} עוד ריק. עוברים לבנק התרגילים ובוחרים תרגילים ליום הזה.</p>`;
+  h+=`<button class="empty" id="toBank">+ הוסף תרגילים מהבנק</button>
+   <div class="timers"><div class="box"><small>זמן עבודה</small><div class="step"><button data-t="work" data-v="-5" aria-label="פחות">−</button><output>${d.work} שנ׳</output><button data-t="work" data-v="5" aria-label="יותר">+</button></div></div>
+   <div class="box"><small>זמן מנוחה</small><div class="step"><button data-t="rest" data-v="-5" aria-label="פחות">−</button><output>${d.rest} שנ׳</output><button data-t="rest" data-v="5" aria-label="יותר">+</button></div></div></div>
+   <p class="note">זמני העבודה והמנוחה נקבעים לכל יום בנפרד.</p>
+   ${d.items.length?`<button class="go" id="toWork">💪 התחל אימון ${esc(d.name)}</button>`:""}
+   ${S.days.length>2?`<button class="ghost" id="delDay">🗑 מחק את יום ${esc(d.name)}</button>`:""}`;
+  body.innerHTML=h;
+  body.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const it=d.items[+b.dataset.i];it.s=Math.min(8,Math.max(1,it.s+(b.dataset.a==="+"?1:-1)));save();rPlan()});
+  body.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{d.items.splice(+b.dataset.rm,1);save();rPlan()});
+  body.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const k=b.dataset.t;d[k]=Math.min(300,Math.max(10,d[k]+ +b.dataset.v));save();rPlan()});
+  $("toBank").onclick=()=>show("bank");
+  if($("toWork"))$("toWork").onclick=()=>show("work");
+  if($("delDay"))$("delDay").onclick=()=>{S.days.splice(S.day,1);S.days.forEach((x,i)=>x.name="ABCD"[i]);S.day=0;save();rPlan()};
+}
+
+/* ---------- workout: one exercise at a time (18.12) ----------
+   S.done keys stay "day_item_set" and S.kg stays per exercise id, so old data keeps working. */
+let phase="idle",end=0,lastS=-1,tick=null,ac=null,paused=0;
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const dayNow=()=>S.days[S.day];
+const dk=(i,s)=>S.day+"_"+i+"_"+s;
+const setsDone=i=>{const x=dayNow().items[i];let n=0;for(let s=0;s<x.s;s++)if(S.done[dk(i,s)])n++;return n};
+const openSet=i=>{const x=dayNow().items[i];for(let s=0;s<x.s;s++)if(!S.done[dk(i,s)])return s;return -1};
+const nextOpen=from=>{const its=dayNow().items;for(let k=0;k<its.length;k++){const i=(from+k)%its.length;if(openSet(i)>=0)return i}return -1};
+const wiGet=()=>{S.wi=S.wi||{};let i=S.wi[S.day]|0;const n=dayNow().items.length;return n?Math.min(Math.max(0,i),n-1):0};
+const wiSet=i=>{S.wi=S.wi||{};S.wi[S.day]=i};
+function rWork(){
+  if(S.day>=S.days.length)S.day=0;
+  const d=dayNow(),col=dayColor(S.day);
+  $("v-work").style.setProperty("--dc",col);
+  $("workTitle").textContent=`אימון ${d.name}`;
+  dayTabs($("workDays"),()=>{timerStop(true);rWork()});
+  $("workDays").hidden=S.days.length<2;$("workTitle").hidden=S.days.length>1; /* the day tabs already say which day */
+  $("newb").hidden=!!S.seenFocus;
+  const L=$("workList");
+  if(!d.items.length){L.innerHTML=`<p class="hint">אין עדיין תרגילים ביום ${esc(d.name)}. בונים אותו במסך "התוכנית שלי".</p>`;$("fPos").textContent="";$("fProg").style.width="0";$("finish").hidden=true;rHist();return}
+  $("finish").hidden=false;
+  const i=wiGet(),x=d.items[i],e=EX[x.e];
+  const media=mu(x.e+".jpg")?`<video class="fvid" src="${mu(x.e+".webm")}" poster="${mu(x.e+".jpg")}" autoplay loop muted playsinline preload="metadata" aria-label="${esc(e.n)}" data-id="${x.e}"></video>`
+    :`<div class="fph">🎬 כאן מופיע סרטון התרגיל${DEMO?" (בגרסה האמיתית)":""}</div>`;
+  L.innerHTML=`${media}
+    <p class="fname">${esc(e.n)}</p>
+    <div class="fsets" id="fSets" role="group" aria-label="סטים"></div>
+    <p class="fsetl" id="fSetL"></p>
+    <div class="fclock" id="fClock"><small id="fPh">טיימר</small><b id="tClock">0:30</b><button class="fpause" id="fPause" hidden>⏸ עצירה</button></div>
+    <div class="fkg"><button id="kgM" aria-label="פחות 2.5 ק״ג">−</button>
+      <label>ק״ג<input id="kgV" inputmode="decimal" placeholder="—" aria-label="משקל בק״ג" value="${esc(S.kg[x.e]||"")}"></label>
+      <button id="kgP" aria-label="עוד 2.5 ק״ג">+</button></div>
+    <button class="fmain" id="fMain"></button>
+    <div class="fnav"><button id="fPrev">→ הקודם</button><button id="fNext">הבא ←</button></div>`;
+  const kg=$("kgV"),bump=v=>{const n=Math.max(0,Math.round(((parseFloat(String(kg.value).replace(",","."))||0)+v)*2)/2);kg.value=n?String(n):"";S.kg[x.e]=kg.value;save()};
+  $("kgM").onclick=()=>bump(-2.5);$("kgP").onclick=()=>bump(2.5);
+  kg.oninput=()=>{S.kg[x.e]=kg.value;save()};
+  $("fPrev").onclick=()=>go(i-1);$("fNext").onclick=()=>go(i+1);
+  $("fMain").onclick=mainTap;
+  $("fPause").onclick=()=>timerStop();
+  const v=L.querySelector("video");if(v){v.onclick=()=>zoom(x.e);playAll(L)}
+  upd();rHist();
+}
+function go(i){const n=dayNow().items.length;if(i<0||i>=n)return;timerStop(true);wiSet(i);save();rWork();scrollTo(0,0)}
+/* refresh everything on the card except the video */
+function upd(){
+  const d=dayNow();if(!d.items.length||!$("fSets"))return;
+  const i=wiGet(),x=d.items[i],done=setsDone(i),o=openSet(i);
+  let all=0,tot=0;d.items.forEach((y,j)=>{tot+=y.s;all+=setsDone(j)});
+  $("fPos").textContent=`תרגיל ${i+1} מתוך ${d.items.length}`;
+  $("fProg").style.width=(tot?Math.round(all/tot*100):0)+"%";
+  $("fSets").innerHTML=Array.from({length:x.s},(_,s)=>`<button class="${S.done[dk(i,s)]?"on":""}" data-s="${s}" aria-label="סט ${s+1}${S.done[dk(i,s)]?" בוצע":""}"></button>`).join("");
+  $("fSets").querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=dk(i,+b.dataset.s);S.done[k]=!S.done[k];save();upd()});
+  const nxo=nextOpen(i);
+  $("fSetL").textContent=o<0?(phase==="rest"&&nxo>=0?`✓ סיימת · הבא: ${EX[d.items[nxo].e].n}`:`✓ כל ${x.s} הסטים בוצעו`):phase==="rest"?`הבא: סט ${o+1} מתוך ${x.s}`:`סט ${o+1} מתוך ${x.s}`;
+  const c=$("fClock"),m=$("fMain");
+  c.className="fclock"+(phase==="work"?" work":phase==="rest"?" rest":"");
+  $("fPh").textContent=phase==="work"?"💪 עבודה":phase==="rest"?"😮‍💨 מנוחה":paused?"⏸ בהמתנה":"⏱ "+d.work+" שנ׳ עבודה · "+d.rest+" שנ׳ מנוחה";
+  $("fPause").hidden=phase==="idle";
+  if(phase==="idle")$("tClock").textContent=fmt(d.work);
+  m.className="fmain"+(phase==="rest"?" rest":"");
+  const nx=nextOpen(i);
+  m.textContent=phase==="work"?"✓ סיימתי את הסט":phase==="rest"?"⏭ לדלג על המנוחה":o>=0?`▶ התחל סט ${o+1}`:nx>=0?"הבא ← "+EX[d.items[nx].e].n:"🏁 כל הסטים בוצעו";
+  m.disabled=phase==="idle"&&o<0&&nx<0;
+  $("fPrev").disabled=i===0;$("fNext").disabled=i===d.items.length-1;
+}
+function audioOn(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==="suspended")ac.resume()}
+function mainTap(){
+  audioOn();
+  if(phase==="work"){markSet();return}
+  if(phase==="rest"){start("work");return}
+  const i=wiGet();
+  if(openSet(i)>=0){start("work");return}
+  const nx=nextOpen(i);if(nx>=0)go(nx);
+}
+/* the set being worked is done: mark it, then rest (or finish) */
+function markSet(){
+  const i=wiGet(),o=openSet(i);if(o>=0){S.done[dk(i,o)]=true;save()}
+  if(nextOpen(i)<0){allDone();return}
+  start("rest");
+}
+function allDone(){timerStop(true);upd();$("fPh").textContent="🏁 כל התרגילים הושלמו";$("fSetL").textContent="לוחצים ✅ סיימתי אימון כדי לשמור ביומן";beep(1175,200,3);say("כל הכבוד, סיימת")}
+function rHist(){
+  $("hist").innerHTML=(S.log||[]).slice(-2).reverse().map(r=>`<div class="hcard"><b>אימון ${esc(r.day)}</b> · ${esc(r.date)} · ${r.sets}/${r.total} סטים</div>`).join("");
+}
+$("finish").onclick=()=>{
+  const d=dayNow();let on=0,all=0;d.items.forEach((y,j)=>{all+=y.s;on+=setsDone(j)});
+  S.log=S.log||[];S.log.push({day:d.name,date:new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"numeric"}),sets:on,total:all});
+  Object.keys(S.done).forEach(k=>{if(k.startsWith(S.day+"_"))delete S.done[k]});
+  wiSet(0);paused=0;save();timerStop(true);rWork();scrollTo(0,0);
+  $("toast").textContent=`נרשם! ${on} מתוך ${all} סטים. הסימונים אופסו לאימון הבא.`;
+  setTimeout(()=>$("toast").textContent="",5000);
+};
+$("newbX").onclick=()=>{S.seenFocus=1;save();$("newb").hidden=true};
+
+/* ---------- timer ---------- */
+function beep(f,ms,n=1){if(!ac)return;for(let i=0;i<n;i++){const t=ac.currentTime+i*(ms+120)/1000,o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+ms/1000+.05)}}
+function say(t){try{if(!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="he-IL";speechSynthesis.speak(u)}catch(e){}}
+function start(p){
+  const d=dayNow();paused=0;
+  if(p==="work"){
+    let i=wiGet();
+    if(openSet(i)<0){const nx=nextOpen(i);if(nx<0){allDone();return}wiSet(nx);save();phase="idle";rWork();i=nx}
+    const x=d.items[i],o=openSet(i);
+    beep(1175,200,3);setTimeout(()=>say(`סט ${o+1} מתוך ${x.s}`),700);
+  }else{beep(700,400,2);setTimeout(()=>say("מנוחה"),900)}
+  phase=p;const sec=p==="work"?d.work:d.rest;end=Date.now()+sec*1000;lastS=sec;
+  upd();$("tClock").textContent=fmt(sec);
+  if(!tick)tick=setInterval(step,200);
+}
+function step(){
+  const left=Math.ceil((end-Date.now())/1000);if(left===lastS)return;lastS=left;if($("tClock"))$("tClock").textContent=fmt(Math.max(0,left));
+  if(left===10&&phase==="rest")say("עוד עשר שניות");
+  if(left<=3&&left>0)beep(phase==="work"?1100:880,130);
+  if(left<=0){if(phase==="work")markSet();else start("work")}
+}
+function timerStop(silent){
+  if(!silent&&(phase==="work"||phase==="rest"))paused=Math.max(1,Math.ceil((end-Date.now())/1000));else paused=0;
+  phase="idle";clearInterval(tick);tick=null;if(S&&$("fSets"))upd();
+}
+
+/* install as app */
+let deferredInstall=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("install").hidden=false});
+$("install").onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$("install").hidden=true};
+if(!DEMO&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+boot();
+</script>
+</body></html>
