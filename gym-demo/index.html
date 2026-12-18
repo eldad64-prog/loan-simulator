@@ -186,7 +186,72 @@ h1{font-size:1.7rem}
 .fdays{display:flex;gap:8px;padding-inline-end:52px}.fdays .day{min-width:0;padding:9px 6px}.fdays .day small{display:none}
 .newb{background:var(--st-soft);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;font-size:1rem}
 .newb button{border:0;background:none;font-size:1.3rem;line-height:1;color:var(--muted);padding:2px 6px}
-.demob{background:#fff4c9;color:#5c4500;text-align:center;font:500 .95rem var(--body);padding:8px 12px}
+.demob{background:#ffc23d;color:#1a1300;text-align:center;font:500 .95rem var(--body);padding:8px 12px}
+/* ---------- 18.12 energetic theme: night-gym navy, hot coral for work, mint for rest ---------- */
+:root{--bg:#0e1424;--card:#172038;--fg:#f3f5fb;--muted:#a3aecb;--line:#2b3656;
+  --a:#ff5a36;--a-soft:rgba(255,90,54,.16);--b:#5b9bff;--b-soft:rgba(91,155,255,.16);--c:#ffc23d;--c-soft:rgba(255,194,61,.16);
+  --done:#2fd4a7;--done-soft:rgba(47,212,167,.15);--st:#c08cff;--st-soft:rgba(192,140,255,.16);color-scheme:dark}
+body{background:radial-gradient(120% 60% at 50% -10%,#1d2a4d 0%,var(--bg) 60%) fixed var(--bg)}
+h1,.fname{letter-spacing:-.01em}
+.day[aria-pressed="true"],.add[aria-pressed="true"],.chip[aria-pressed="true"]{color:var(--bg)}
+.chip[aria-pressed="true"]{background:var(--fg)}
+.set.on,.mem .acts .ok{color:var(--bg)}
+.go{color:var(--bg)}
+.nav{background:rgba(14,20,36,.92);backdrop-filter:blur(10px);border-top-color:var(--line)}
+.nav button[aria-current="page"]{color:var(--a)}
+.bx video,.li img,.fvid,.fph{background:#05080f}
+.hcard{background:var(--card)}
+.gd .sh{background:var(--card)}
+.gd li::before{background:var(--a);color:var(--bg)}
+.welcome input{background:var(--card)}
+/* intro */
+.intro{position:relative;overflow:hidden;border-radius:26px;padding:22px 20px 20px;background:linear-gradient(150deg,var(--dc) -40%,var(--card) 55%);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.newb{padding-inline-end:56px}
+#v-work.introm .fhead,#v-work.introm .fprog{display:none}
+.intro .big{position:absolute;inset-inline-end:-6px;top:-40px;font:900 15rem/1 var(--display);color:transparent;-webkit-text-stroke:2px var(--dc);opacity:.35;pointer-events:none}
+.intro .hi{margin:0;font:700 1.05rem var(--display);color:var(--muted)}
+.intro h2{font:900 2.3rem/1.05 var(--display);margin:0}
+.intro .mus{margin:0;font-size:1.02rem;color:var(--fg);opacity:.85}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 2px;position:relative}
+.stats div{background:rgba(14,20,36,.55);border-radius:16px;padding:10px 6px;text-align:center;font-size:.9rem;color:var(--muted)}
+.stats b{display:block;font:900 1.9rem/1.1 var(--display);color:var(--fg)}
+.streak{margin:6px 0 0;font:700 1.05rem var(--display);color:var(--c);position:relative}
+.last{margin:0;font-size:.92rem;color:var(--muted);position:relative}
+.gohot{background:linear-gradient(90deg,#ff5a36,#ff8a3d)!important;color:#fff!important;font-size:1.55rem!important;height:84px!important;box-shadow:0 10px 30px rgba(255,90,54,.35);animation:glow 2.2s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 10px 42px rgba(255,90,54,.6)}}
+.mrow2{display:flex;gap:10px}
+.musb{flex:1;height:60px;border-radius:18px;border:2px solid #ff0033;background:rgba(255,0,51,.1);color:var(--fg);font:700 1.1rem var(--display)}
+.musset{width:60px;height:60px;border-radius:18px;border:2px solid var(--line);background:var(--card);font-size:1.3rem}
+/* ring timer */
+.ring{position:relative;width:210px;height:210px;align-self:center;border:0!important;background:none!important;padding:0}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .rt{fill:none;stroke:var(--line);stroke-width:14}
+.ring .rf{fill:none;stroke:var(--dc);stroke-width:14;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;transition:stroke-dashoffset .25s linear,stroke .3s}
+.ring.work .rf{stroke:var(--a);filter:drop-shadow(0 0 8px rgba(255,90,54,.7))}
+.ring.rest .rf{stroke:var(--done);filter:drop-shadow(0 0 8px rgba(47,212,167,.6))}
+.rin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.rin small{font:700 1.05rem var(--display);color:var(--muted)}
+.ring.work .rin small{color:var(--a)}.ring.rest .rin small{color:var(--done)}
+.rin b{font:900 3.6rem/1 var(--display);font-variant-numeric:tabular-nums}
+.rin span{font:700 1rem var(--display);color:var(--muted)}
+.ring.hit{animation:hit .5s ease-out}
+@keyframes hit{30%{transform:scale(1.07)}}
+.fpause{display:none!important}
+.ring{width:170px;height:170px;cursor:pointer}#v-work{gap:10px}#workList{gap:12px!important}
+#toast{font:800 1.15rem var(--display)}.rin b{font-size:3.1rem}
+#v-work .fhead{display:none}
+#v-work .fvid{height:150px}
+.fkg{grid-template-columns:64px 1fr 64px}.fkg button{height:64px}.fkg input{height:50px;font-size:2.1rem}
+.fsets button{height:14px}.fsets button.on{box-shadow:0 0 10px rgba(47,212,167,.6)}
+.fmain{background:var(--fg);color:var(--bg)}
+.fmain.rest{background:var(--done);color:var(--bg)}
+.fkg button,.fnav button{background:var(--card);color:var(--fg);border-color:var(--line)}
+.fkg input{color:var(--fg)}
+.fnav .fmu{flex:0 0 58px;border-color:#ff0033}
+.popx{position:fixed;top:30%;left:50%;transform:translateX(-50%);z-index:70;font:900 2rem var(--display);color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.6);pointer-events:none;animation:popx 1.4s ease-out forwards}
+@keyframes popx{0%{opacity:0;transform:translate(-50%,20px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+.conf{position:fixed;z-index:69;width:10px;height:14px;border-radius:2px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.gohot{animation:none}.ring.hit{animation:none}.popx{animation:none;opacity:0}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.gd .sh{animation:none}}
 </style></head><body>
 <section class="welcome" id="locked" hidden>
@@ -236,7 +301,7 @@ h1{font-size:1.7rem}
 
   <!-- WORKOUT -->
   <section class="wrap" id="v-work" hidden style="padding-bottom:110px">
-    <div class="newb" id="newb" hidden><span><b>חדש:</b> מסך אימון פשוט. תרגיל אחד בכל פעם, טיימר גדול, וק״ג בכפתורים. לוחצים על הכפתור הגדול, והשאר קורה לבד.</span><button id="newbX" aria-label="סגור">✕</button></div>
+    <div class="newb" id="newb" hidden><span><b>חדש!</b> מסך אימון חדש: תרגיל אחד בכל פעם, טבעת טיימר, ק״ג בכפתורים, חגיגה על כל שיא, ו־🎵 מוזיקה ב־YouTube Music.</span><button id="newbX" aria-label="סגור">✕</button></div>
     <div class="days fdays" id="workDays" role="group" aria-label="יום"></div>
     <div class="fhead"><h1 id="workTitle">אימון</h1><span id="fPos"></span></div>
     <div class="fprog" aria-hidden="true"><i id="fProg"></i></div>
@@ -551,8 +616,10 @@ function rWork(){
   dayTabs($("workDays"),()=>{timerStop(true);rWork()});
   $("workDays").hidden=S.days.length<2;$("workTitle").hidden=S.days.length>1; /* the day tabs already say which day */
   $("newb").hidden=!!S.seenFocus;
-  const L=$("workList");
+  const L=$("workList");$("v-work").classList.remove("introm");
   if(!d.items.length){L.innerHTML=`<p class="hint">אין עדיין תרגילים ביום ${esc(d.name)}. בונים אותו במסך "התוכנית שלי".</p>`;$("fPos").textContent="";$("fProg").style.width="0";$("finish").hidden=true;rHist();return}
+  $("finish").hidden=false;
+  if(!BEGUN[S.day]&&!anyDone()&&phase==="idle"){intro(L,d);return}
   $("finish").hidden=false;
   const i=wiGet(),x=d.items[i],e=EX[x.e];
   const media=mu(x.e+".jpg")?`<video class="fvid" src="${mu(x.e+".webm")}" poster="${mu(x.e+".jpg")}" autoplay loop muted playsinline preload="metadata" aria-label="${esc(e.n)}" data-id="${x.e}"></video>`
@@ -561,21 +628,61 @@ function rWork(){
     <p class="fname">${esc(e.n)}</p>
     <div class="fsets" id="fSets" role="group" aria-label="סטים"></div>
     <p class="fsetl" id="fSetL"></p>
-    <div class="fclock" id="fClock"><small id="fPh">טיימר</small><b id="tClock">0:30</b><button class="fpause" id="fPause" hidden>⏸ עצירה</button></div>
+    <div class="ring" id="fClock"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="rt" cx="110" cy="110" r="96"/><circle class="rf" id="rf" cx="110" cy="110" r="96" pathLength="100"/></svg><div class="rin"><small id="fPh">טיימר</small><b id="tClock">0:30</b><span id="fRs"></span></div></div>
+    <button class="fpause" id="fPause" hidden>⏸ עצירה</button>
     <div class="fkg"><button id="kgM" aria-label="פחות 2.5 ק״ג">−</button>
       <label>ק״ג<input id="kgV" inputmode="decimal" placeholder="—" aria-label="משקל בק״ג" value="${esc(S.kg[x.e]||"")}"></label>
       <button id="kgP" aria-label="עוד 2.5 ק״ג">+</button></div>
     <button class="fmain" id="fMain"></button>
-    <div class="fnav"><button id="fPrev">→ הקודם</button><button id="fNext">הבא ←</button></div>`;
+    <div class="fnav"><button id="fPrev">→ הקודם</button><button class="fmu" id="fMusic" aria-label="מוזיקה לאימון">🎵</button><button id="fNext">הבא ←</button></div>`;
+  $("fMusic").onclick=music;
   const kg=$("kgV"),bump=v=>{const n=Math.max(0,Math.round(((parseFloat(String(kg.value).replace(",","."))||0)+v)*2)/2);kg.value=n?String(n):"";S.kg[x.e]=kg.value;save()};
   $("kgM").onclick=()=>bump(-2.5);$("kgP").onclick=()=>bump(2.5);
   kg.oninput=()=>{S.kg[x.e]=kg.value;save()};
   $("fPrev").onclick=()=>go(i-1);$("fNext").onclick=()=>go(i+1);
   $("fMain").onclick=mainTap;
   $("fPause").onclick=()=>timerStop();
+  $("fClock").onclick=()=>{if(phase!=="idle")timerStop();else mainTap()}; /* tap the ring: pause / start */
   const v=L.querySelector("video");if(v){v.onclick=()=>zoom(x.e);playAll(L)}
   upd();rHist();
 }
+/* ---------- energy: intro screen, ring timer, celebrations, music (18.12) ---------- */
+const BEGUN={};let restN=0,totS=30;
+const REST_LINES=["נשימה עמוקה, ממשיכים 💨","שתה מים 💧","הסט הבא שלך הכי חזק 🔥","עוד קצת וזה שלך 💪","כל סט בונה אותך 🧱","גאה בך, ממשיכים ⚡"];
+const anyDone=()=>Object.keys(S.done).some(k=>k.startsWith(S.day+"_")&&S.done[k]);
+const MUSIC_DEF="https://music.youtube.com/search?q=workout+motivation+mix";
+function music(){audioOn();open(S.music||MUSIC_DEF,"_blank")}
+function setMusic(){const u=prompt("הדבק קישור לפלייליסט שלך ב־YouTube Music (או השאר ריק לברירת המחדל):",S.music||"");if(u===null)return;
+  S.music=/^https:\/\/(music\.)?youtube\.com\/|^https:\/\/youtu\.be\//.test(u.trim())?u.trim():"";save();rWork()}
+function weekCount(){const wk=Date.now()-7*864e5;return (S.log||[]).filter(r=>r.ts&&r.ts>wk).length}
+function intro(L,d){
+  $("finish").hidden=true;$("v-work").classList.add("introm");
+  let sets=0;d.items.forEach(y=>sets+=y.s);
+  const mins=Math.round(sets*(d.work+d.rest)/60);
+  const mus=[...new Set(d.items.map(y=>EX[y.e].mn))];
+  const last=(S.log||[]).filter(r=>r.day===d.name).slice(-1)[0],wc=weekCount();
+  const hr=new Date().getHours(),hi=hr<12?"בוקר טוב":hr<17?"צהריים טובים":hr<21?"ערב טוב":"לילה טוב";
+  L.innerHTML=`<div class="intro" style="--dc:${dayColor(S.day)}">
+    <span class="big" aria-hidden="true">${esc(d.name)}</span>
+    <p class="hi">${hi}${S.name?", "+esc(S.name):""} 👊</p>
+    <h2>היום: אימון ${esc(d.name)}</h2>
+    <p class="mus">${mus.map(esc).join(" · ")}</p>
+    <div class="stats"><div><b>${d.items.length}</b>תרגילים</div><div><b>${sets}</b>סטים</div><div><b>${mins}</b>דקות בערך</div></div>
+    ${wc?`<p class="streak">🔥 ${wc} ${wc===1?"אימון":"אימונים"} השבוע. אל תשבור את הרצף!</p>`:`<p class="streak">⚡ האימון הראשון של השבוע מחכה לך</p>`}
+    ${last?`<p class="last">האימון הקודם: ${esc(last.date)} · ${last.sets}/${last.total} סטים</p>`:""}
+  </div>
+  <button class="fmain gohot" id="fGo">🔥 יאללה, מתחילים</button>
+  <div class="mrow2"><button class="musb" id="fMus">🎵 מוזיקה לאימון</button><button class="musset" id="fMusSet" aria-label="בחירת פלייליסט">⚙️</button></div>`;
+  $("fGo").onclick=()=>{audioOn();BEGUN[S.day]=1;rWork();start("work")};
+  $("fMus").onclick=music;$("fMusSet").onclick=setMusic;
+}
+function ringSet(f){const r=$("rf");if(r)r.style.strokeDashoffset=String(100-100*Math.max(0,Math.min(1,f)))}
+function pop(t){const p=document.createElement("div");p.className="popx";p.textContent=t;document.body.appendChild(p);setTimeout(()=>p.remove(),1400);
+  const c=$("fClock");if(c){c.classList.remove("hit");void c.offsetWidth;c.classList.add("hit")}}
+function confetti(n){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;const cols=["#ff5a36","#2fd4a7","#ffc23d","#5b9bff","#c08cff"],W=innerWidth;
+  for(let i=0;i<n;i++){const d=document.createElement("i");d.className="conf";d.style.background=cols[i%cols.length];d.style.left=(W/2)+"px";d.style.top="35%";document.body.appendChild(d);
+    const dx=(Math.random()-.5)*W,dy=(Math.random()-.2)*innerHeight*.7,rot=Math.random()*720-360;
+    d.animate([{transform:"translate(0,0) rotate(0)",opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${rot}deg)`,opacity:0}],{duration:1100+Math.random()*700,easing:"cubic-bezier(.2,.7,.4,1)"}).onfinish=()=>d.remove()}}
 function go(i){const n=dayNow().items.length;if(i<0||i>=n)return;timerStop(true);wiSet(i);save();rWork();scrollTo(0,0)}
 /* refresh everything on the card except the video */
 function upd(){
@@ -587,9 +694,11 @@ function upd(){
   $("fSets").innerHTML=Array.from({length:x.s},(_,s)=>`<button class="${S.done[dk(i,s)]?"on":""}" data-s="${s}" aria-label="סט ${s+1}${S.done[dk(i,s)]?" בוצע":""}"></button>`).join("");
   $("fSets").querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=dk(i,+b.dataset.s);S.done[k]=!S.done[k];save();upd()});
   const nxo=nextOpen(i);
-  $("fSetL").textContent=o<0?(phase==="rest"&&nxo>=0?`✓ סיימת · הבא: ${EX[d.items[nxo].e].n}`:`✓ כל ${x.s} הסטים בוצעו`):phase==="rest"?`הבא: סט ${o+1} מתוך ${x.s}`:`סט ${o+1} מתוך ${x.s}`;
+  $("fSetL").textContent=o<0?(phase==="rest"&&nxo>=0?`✓ סיימת · הבא: ${EX[d.items[nxo].e].n}`:`✓ כל ${x.s} הסטים בוצעו`):phase==="rest"?`הבא: סט ${o+1} מתוך ${x.s}`:`תרגיל ${i+1} מתוך ${d.items.length} · סט ${o+1} מתוך ${x.s}`;
   const c=$("fClock"),m=$("fMain");
-  c.className="fclock"+(phase==="work"?" work":phase==="rest"?" rest":"");
+  c.className="ring"+(phase==="work"?" work":phase==="rest"?" rest":"");
+  $("fRs").textContent=o<0?"✓ הושלם":`סט ${o+1}/${x.s}`;if(phase==="idle")ringSet(1);
+  if(phase==="rest")$("fSetL").textContent=(o<0&&nxo>=0?`✓ סיימת · הבא: ${EX[d.items[nxo].e].n}`:`הבא: סט ${o+1}`)+" · "+REST_LINES[restN%REST_LINES.length];
   $("fPh").textContent=phase==="work"?"💪 עבודה":phase==="rest"?"😮‍💨 מנוחה":paused?"⏸ בהמתנה":"⏱ "+d.work+" שנ׳ עבודה · "+d.rest+" שנ׳ מנוחה";
   $("fPause").hidden=phase==="idle";
   if(phase==="idle")$("tClock").textContent=fmt(d.work);
@@ -610,20 +719,21 @@ function mainTap(){
 }
 /* the set being worked is done: mark it, then rest (or finish) */
 function markSet(){
-  const i=wiGet(),o=openSet(i);if(o>=0){S.done[dk(i,o)]=true;save()}
+  const i=wiGet(),o=openSet(i);if(o>=0){S.done[dk(i,o)]=true;save();const ex=openSet(i)<0;pop(ex?"💥 תרגיל הושלם!":"+1 סט 💪");if(ex)confetti(18)}
   if(nextOpen(i)<0){allDone();return}
   start("rest");
 }
-function allDone(){timerStop(true);upd();$("fPh").textContent="🏁 כל התרגילים הושלמו";$("fSetL").textContent="לוחצים ✅ סיימתי אימון כדי לשמור ביומן";beep(1175,200,3);say("כל הכבוד, סיימת")}
+function allDone(){timerStop(true);upd();$("fPh").textContent="🏁 כל התרגילים הושלמו";$("fSetL").textContent="לוחצים ✅ סיימתי אימון כדי לשמור ביומן";beep(1175,200,3);say("כל הכבוד, סיימת");confetti(60)}
 function rHist(){
   $("hist").innerHTML=(S.log||[]).slice(-2).reverse().map(r=>`<div class="hcard"><b>אימון ${esc(r.day)}</b> · ${esc(r.date)} · ${r.sets}/${r.total} סטים</div>`).join("");
 }
 $("finish").onclick=()=>{
   const d=dayNow();let on=0,all=0;d.items.forEach((y,j)=>{all+=y.s;on+=setsDone(j)});
-  S.log=S.log||[];S.log.push({day:d.name,date:new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"numeric"}),sets:on,total:all});
+  S.best=S.best||{};const prs=[];d.items.forEach(y=>{const k=parseFloat(String(S.kg[y.e]||"").replace(",","."));if(k>0){if(S.best[y.e]&&k>S.best[y.e]&&!prs.includes(EX[y.e].n))prs.push(EX[y.e].n+" "+k+" ק״ג");if(!S.best[y.e]||k>S.best[y.e])S.best[y.e]=k}});
+  S.log=S.log||[];S.log.push({ts:Date.now(),day:d.name,date:new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"numeric"}),sets:on,total:all});
   Object.keys(S.done).forEach(k=>{if(k.startsWith(S.day+"_"))delete S.done[k]});
-  wiSet(0);paused=0;save();timerStop(true);rWork();scrollTo(0,0);
-  $("toast").textContent=`נרשם! ${on} מתוך ${all} סטים. הסימונים אופסו לאימון הבא.`;
+  wiSet(0);paused=0;BEGUN[S.day]=0;save();timerStop(true);rWork();scrollTo(0,0);confetti(prs.length?70:40);pop(prs.length?"🏆 שיא אישי!":"🔥 אימון נרשם!");
+  $("toast").textContent=prs.length?`🏆 שיא אישי חדש! ${prs.join(" · ")}`:`🔥 נרשם! ${on} מתוך ${all} סטים. נתראה באימון הבא.`;
   setTimeout(()=>$("toast").textContent="",5000);
 };
 $("newbX").onclick=()=>{S.seenFocus=1;save();$("newb").hidden=true};
@@ -640,12 +750,13 @@ function start(p){
     const x=d.items[i],o=openSet(i);
     beep(1175,200,3);setTimeout(()=>say(`סט ${o+1} מתוך ${x.s}`),700);
   }else{beep(700,400,2);setTimeout(()=>say("מנוחה"),900)}
-  phase=p;const sec=p==="work"?d.work:d.rest;end=Date.now()+sec*1000;lastS=sec;
+  if(p==="rest")restN++;
+  phase=p;const sec=p==="work"?d.work:d.rest;end=Date.now()+sec*1000;lastS=sec;totS=sec;
   upd();$("tClock").textContent=fmt(sec);
   if(!tick)tick=setInterval(step,200);
 }
 function step(){
-  const left=Math.ceil((end-Date.now())/1000);if(left===lastS)return;lastS=left;if($("tClock"))$("tClock").textContent=fmt(Math.max(0,left));
+  const left=Math.ceil((end-Date.now())/1000);if(left===lastS)return;lastS=left;if($("tClock"))$("tClock").textContent=fmt(Math.max(0,left));ringSet(Math.max(0,left)/totS);
   if(left===10&&phase==="rest")say("עוד עשר שניות");
   if(left<=3&&left>0)beep(phase==="work"?1100:880,130);
   if(left<=0){if(phase==="work")markSet();else start("work")}
