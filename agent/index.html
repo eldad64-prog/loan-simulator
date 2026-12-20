@@ -314,8 +314,9 @@ function reservedOf(B){var s=0;(B.loans||[]).forEach(function(l){if(l.closed&&l.
 function bookStart(){var m=null;B.loans.forEach(function(x){if(x.created&&(!m||x.created<m))m=x.created});return m}
 function isNewL(l){var s=bookStart();return !!(l.created&&s&&l.created>addD(s,3)&&diff(l.created,TODAY)<=14)}
 function ND(l){return +l.days>0?+l.days:24}function dDays(l){var a=[];for(var i=1;i<=ND(l);i++)a.push(addD(l.start,i));return a}
-function dInst(l){return (+l.principal||0)*(1+(+l.rate||0)/100)/ND(l)}
-function mFee(l){return (+l.principal||0)*(+l.rate||0)/100}
+/* l.inst / l.fix (20.12, Hoi): a fixed payment with no principal behind it (daily amount / monthly amount) */
+function dInst(l){return +l.inst>0?+l.inst:(+l.principal||0)*(1+(+l.rate||0)/100)/ND(l)}
+function mFee(l){return +l.fix>0?+l.fix:(+l.principal||0)*(+l.rate||0)/100}
 // monthly dues up to `until`
 function mDues(l,until){
   var fee=mFee(l),out=[],prev=l.start,day=+l.day||+l.start.slice(8),sh=(l.shifts||[]).slice().sort(function(a,b){return a.at<b.at?-1:1}),si=0,g=0;
