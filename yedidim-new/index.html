@@ -889,8 +889,20 @@ function planCard(pid){var x=planOf(pid);if(!x)return '';
   else h+='<div class="pm" style="margin-top:8px"><div>היה צריך להגיע עד היום<b>'+money(due)+'</b></div><div>הגיע<b>'+money(got)+'</b></div></div>'+
     '<div style="font-size:16px;font-weight:700;margin-top:6px;color:'+(gap>0.5?'var(--red)':'var(--grn)')+'">'+(gap>0.5?'חסר '+money(gap):'✓ הכול הגיע'+(gap<-0.5?' (עודף '+money(-gap)+')':''))+'</div>';
   if(nx)h+='<div style="font-size:14px;margin-top:4px">התשלום החודשי הבא: '+money(nx.amt)+' ב־'+dm(nx.d)+'</div>';
+  var nb=planBookNew(pid);
+  if(nb.list.length)h+='<div style="margin-top:10px;padding:10px;border-radius:12px;background:#fff7dc;font-size:15px">📒 בספר של '+esc(person(pid).name)+' סומנו <b>'+money(nb.sum)+'</b> ('+nb.list.length+' תשלומים) שעוד לא נרשמו כאן.<button class="btn pri full" style="margin-top:8px" onclick="planImport(\''+pid+'\')">✓ רשום מהספר</button></div>';
   h+='<div class="acts" style="grid-template-columns:1fr"><button class="btn pri" onclick="openPlanPay(\''+pid+'\')">רישום תשלום שהגיע</button></div></div>';
   return h}
+/* 20.12: the yellow card reads the payments marked in the person's agent book (Eldad: mark only in the book).
+   Each book payment not yet recorded here is split like a typed one (fees of its month first, the rest lowers the debt loan),
+   only after Eldad taps "רשום מהספר" (received = Eldad confirms). Recorded book payment ids are kept in plan.imp. */
+function planBookNew(pid){var x=planOf(pid),p=person(pid),bk=p&&p.ag&&AGB[p.ag],out={sum:0,list:[]};if(!x||!bk||!bk.B)return out;
+  var ids={};(bk.B.loans||[]).forEach(function(l){ids[l.id]=1});var done={};(x.imp||[]).forEach(function(i){done[i]=1});
+  (bk.B.pays||[]).forEach(function(q){if(!ids[q.loan]||done[q.id]||q.m==='x'||q.k==='p'||!(+q.amount>0))return;if((q.for||q.date)<x.from)return;out.list.push(q);out.sum+=+q.amount});
+  out.list.sort(function(a,b){return (a.for||a.date)<(b.for||b.date)?-1:1});return out}
+function planImport(pid){var x=planOf(pid),nb=planBookNew(pid);if(!nb.list.length)return;x.imp=x.imp||[];
+  nb.list.forEach(function(q){planSplit(pid,+q.amount,q.for||q.date).forEach(function(s){s.l.payments=s.l.payments||[];s.l.payments.push({id:uid(),date:q.date,month:s.m,kind:s.kind,amount:s.amt,note:'לוח תשלומים · מהספר'})});x.imp.push(q.id)});
+  save(true);toast('נרשמו '+money(nb.sum)+' מהספר');render()}
 function planMon(d){var m=d.slice(0,7);return +d.slice(8)>=15?m:addM(m,-1)}
 function planSplit(pid,a,d){var x=planOf(pid),m=planMon(d),out=[],left=a;
   feeLoans(pid).forEach(function(l){if(l.free||left<0.5)return;var r=calcLoan(l).rows.find(function(r){return r.m===m});if(!r)return;var need=Math.max(0,r.me-r.recv-(r.wv||0));if(need<0.5)return;var put=Math.min(need,left);out.push({l:l,kind:'fee',amt:Math.round(put*100)/100,m:m});left-=put});
