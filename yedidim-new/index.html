@@ -871,6 +871,42 @@ function plainText(l,name,c){
   if(per.mode==='acc')return 'ל'+name+' ניתנו '+money(l.principal)+'. כרגע בצבירה: כל חודש '+pct(per.rate)+' מהקרן נוספים לקרן ולא משולמים. הקרן עכשיו '+money(c.principal)+'.';
   return 'כל חודש '+pct(per.rate)+' מהקרן, כלומר '+money(c.cur.fee)+'. '+(+per.share>0?'מזה '+pct(per.share)+' נשארים אצל '+name+', כלומר '+money(c.cur.ag)+'. אליך מגיעים '+money(c.cur.me)+'.':'כל הסכום מגיע אליך.');
 }
+/* 20.12 payment plan (Hoi): a fixed amount every day from a date + fixed amounts on set days of the month.
+   D.plans=[{id,pid,from:'YYYY-MM-DD',daily,monthly:[{day,amt}],debtId,text}]; payments go to this month's fees first, the rest lowers the debt loan */
+function planOf(pid){return (D.plans||[]).filter(function(x){return x.pid===pid&&!x.off})[0]}
+function planDays(a,b){var n=Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5)+1;return n>0?n:0}
+function planDue(x,upto){var due=planDays(x.from,upto)*(+x.daily||0),d=new Date(x.from+'T00:00:00'),end=new Date(upto+'T00:00:00');d.setDate(1);
+  while(d<=end){(x.monthly||[]).forEach(function(q){var y=d.getFullYear(),m=d.getMonth(),last=new Date(y,m+1,0).getDate(),s=y+'-'+String(m+1).padStart(2,'0')+'-'+String(Math.min(q.day,last)).padStart(2,'0');if(s>=x.from&&s<=upto)due+=+q.amt||0});d.setMonth(d.getMonth()+1)}
+  return due}
+function planGot(x){var got=0;D.loans.forEach(function(l){if(l.personId!==x.pid)return;(l.payments||[]).forEach(function(q){if(q.date>=x.from&&q.kind!=='waive'&&q.kind!=='todebt')got+=+q.amount||0})});return got}
+function planNext(x){var t=new Date(TODAYS+'T00:00:00'),best=null;for(var i=0;i<62&&!best;i++){var d=new Date(t);d.setDate(t.getDate()+i);var y=d.getFullYear(),m=d.getMonth(),last=new Date(y,m+1,0).getDate();
+  (x.monthly||[]).forEach(function(q){if(!best&&Math.min(q.day,last)===d.getDate()&&dYmd(d)>=x.from)best={d:dYmd(d),amt:q.amt}})}return best}
+function planCard(pid){var x=planOf(pid);if(!x)return '';
+  var started=TODAYS>=x.from,due=started?planDue(x,TODAYS):0,got=planGot(x),gap=due-got,nx=planNext(x),dm=function(s){return (+s.slice(8))+'.'+(+s.slice(5,7))};
+  var h='<div class="card" style="border:2px solid var(--gold);margin-bottom:10px"><b style="font-size:17px">📅 לוח תשלומים</b>'+
+    '<div style="font-size:15px;line-height:1.7;margin-top:6px">'+money(x.daily)+' כל יום מ־'+dm(x.from)+(x.monthly||[]).map(function(q){return ', '+money(q.amt)+' ב־'+q.day+' לחודש'}).join('')+'.<br>'+esc(x.text||'')+'</div>';
+  if(!started)h+='<div style="font-size:15px;margin-top:6px">מתחיל ב־'+dm(x.from)+'.</div>';
+  else h+='<div class="pm" style="margin-top:8px"><div>היה צריך להגיע עד היום<b>'+money(due)+'</b></div><div>הגיע<b>'+money(got)+'</b></div></div>'+
+    '<div style="font-size:16px;font-weight:700;margin-top:6px;color:'+(gap>0.5?'var(--red)':'var(--grn)')+'">'+(gap>0.5?'חסר '+money(gap):'✓ הכול הגיע'+(gap<-0.5?' (עודף '+money(-gap)+')':''))+'</div>';
+  if(nx)h+='<div style="font-size:14px;margin-top:4px">התשלום החודשי הבא: '+money(nx.amt)+' ב־'+dm(nx.d)+'</div>';
+  h+='<div class="acts" style="grid-template-columns:1fr"><button class="btn pri" onclick="openPlanPay(\''+pid+'\')">רישום תשלום שהגיע</button></div></div>';
+  return h}
+function planMon(d){var m=d.slice(0,7);return +d.slice(8)>=15?m:addM(m,-1)}
+function planSplit(pid,a,d){var x=planOf(pid),m=planMon(d),out=[],left=a;
+  feeLoans(pid).forEach(function(l){if(l.free||left<0.5)return;var r=calcLoan(l).rows.find(function(r){return r.m===m});if(!r)return;var need=Math.max(0,r.me-r.recv-(r.wv||0));if(need<0.5)return;var put=Math.min(need,left);out.push({l:l,kind:'fee',amt:Math.round(put*100)/100,m:m});left-=put});
+  if(left>=0.5){var dl=D.loans.find(function(l){return l.id===x.debtId});if(dl)out.push({l:dl,kind:'principal',amt:Math.round(left*100)/100,m:m})}
+  return out}
+function openPlanPay(pid){var p=person(pid);
+  var h='<h2>רישום תשלום · '+esc(p.name)+'</h2><div class="sub">מקלידים את הסכום שהגיע. הוא נרשם קודם לעמלות של החודש, והיתרה מורידה מהחוב.</div><div class="err" id="fErr"></div>'+
+    '<div class="two"><div class="fl"><label for="ppAmt">סכום</label><input id="ppAmt" inputmode="decimal" value="" oninput="planPrev(\''+pid+'\')"></div><div class="fl"><label for="ppDate">תאריך</label><input id="ppDate" type="date" value="'+TODAYS+'" onchange="planPrev(\''+pid+'\')"></div></div>'+
+    '<div class="prev" id="ppPrev"></div><button class="btn pri full" onclick="savePlanPay(\''+pid+'\')">שמור</button><button class="btn sec2 full" style="margin-top:8px" onclick="closeSheet()">ביטול</button>';
+  openSheet(h);planPrev(pid)}
+function planPrev(pid){var a=num($('ppAmt').value),d=$('ppDate').value,el=$('ppPrev');if(!(a>0)||!d){el.textContent='';return}
+  var fee=0,pr=0;planSplit(pid,a,d).forEach(function(s){if(s.kind==='fee')fee+=s.amt;else pr+=s.amt});
+  el.textContent='עמלות על '+mName(planMon(d))+': '+money(fee)+(pr>0?'. מוריד מהחוב: '+money(pr):'')+(a-fee-pr>0.5?'. עודף שלא נרשם: '+money(a-fee-pr):'')+'.'}
+function savePlanPay(pid){var a=num($('ppAmt').value),d=$('ppDate').value;if(!(a>0)||!d){$('fErr').textContent='הזן סכום ותאריך.';return}
+  planSplit(pid,a,d).forEach(function(s){s.l.payments=s.l.payments||[];s.l.payments.push({id:uid(),date:d,month:s.m,kind:s.kind,amount:s.amt,note:'לוח תשלומים'})});
+  closeSheet();save(true);toast('נרשם '+money(a));render()}
 /* "מול אלדד" tab of the book (Hebrew, Eldad's controls): the money Eldad gave this agent, the arrangement, payments to Eldad */
 function personPanel(pid){
   var p=person(pid),t=personStats(pid),ls=loansOf(pid);
@@ -886,6 +922,7 @@ function personPanel(pid){
       '<div style="font-size:15px;line-height:1.6;margin-top:6px">'+esc(x.text)+'</div>'+
       '<div class="acts" style="grid-template-columns:1fr"><button class="btn sec2" onclick="askUndoTemp(\''+x.id+'\')">ביטול ההסדר הזמני, חזרה למה שהיה</button></div></div>';
   });
+  h+=planCard(pid);
   h+='<div class="sec">ההלוואות</div>';
   if(!ls.length)h+='<div class="card empty">אין הלוואות פעילות.</div>';
   ls.forEach(function(l,i){
