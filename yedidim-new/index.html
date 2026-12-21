@@ -903,6 +903,28 @@ function planBookNew(pid){var x=planOf(pid),p=person(pid),bk=p&&p.ag&&AGB[p.ag],
 function planImport(pid){var x=planOf(pid),nb=planBookNew(pid);if(!nb.list.length)return;x.imp=x.imp||[];
   nb.list.forEach(function(q){planSplit(pid,+q.amount,q.for||q.date).forEach(function(s){s.l.payments=s.l.payments||[];s.l.payments.push({id:uid(),date:q.date,month:s.m,kind:s.kind,amount:s.amt,note:'לוח תשלומים · מהספר'})});x.imp.push(q.id)});
   save(true);toast('נרשמו '+money(nb.sum)+' מהספר');render()}
+/* 21.12 (Eldad): "how did the fund grow from X to Y" — every change of the person's principal, oldest first, with a running total.
+   New loan (+), fees added to the principal in accumulation months (+), principal repaid (−), loan closed (− what was left).
+   The last total equals the fund shown on the person's page. */
+function fundHist(pid){var ev=[];
+  D.loans.filter(function(l){return l.personId===pid}).forEach(function(l){var nm=l.clientRef||(l.free?'חוב בלי עמלה':'הלוואה');
+    ev.push({d:l.start+'-01',s:0,a:+l.principal||0,t:'הלוואה חדשה: '+nm+(l.note?' · '+l.note:'')});
+    var c=calcLoan(l),cm=l.closed?mk(new Date(l.closed)):null;
+    c.rows.forEach(function(r){if(cm&&r.m>cm)return;if(r.mode==='acc'&&r.m<NOW&&r.fee>0.5&&!(cm&&r.m===cm))ev.push({d:addM(r.m,1)+'-01',s:1,a:r.fee,t:'צבירה: העמלה של '+mName(r.m)+' נוספה לקרן ('+nm+')',acc:1})});
+    (l.payments||[]).forEach(function(x){if(x.kind==='principal'&&!(cm&&x.month>cm))ev.push({d:x.date||x.month+'-01',s:2,a:-(+x.amount||0),t:'החזר קרן ('+nm+')'+(x.note?' · '+x.note:'')});
+      if(x.kind==='todebt')ev.push({d:x.date||x.month+'-01',s:3,a:0,t:'עמלה של '+mName(x.month)+' לא שולמה ('+money(x.amount)+'), עברה לחוב'})});
+    if(cm){var r=c.rows.filter(function(r){return r.m===cm})[0],left=r?Math.max(0,r.p-r.prin):0;if(left>0.5)ev.push({d:String(l.closed).slice(0,10),s:4,a:-left,t:'ההלוואה נסגרה ('+nm+')'})}});
+  ev.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.s-b.s});
+  var out=[];ev.forEach(function(e){var last=out[out.length-1];if(e.acc&&last&&last.acc&&last.d===e.d){last.a+=e.a;last.t='צבירה: עמלות '+mName(addM(e.d.slice(0,7),-1))+' נוספו לקרן';return}out.push(e)});
+  var run=0;out.forEach(function(e){run+=e.a;e.run=run});return out}
+function openFundHist(pid){var p=person(pid),ev=fundHist(pid),dm=function(s){return (+s.slice(8))+'.'+(+s.slice(5,7))+'.'+s.slice(2,4)};
+  var h='<h2>איך הקרן של '+esc(p.name)+' גדלה</h2><div class="sub">כל שינוי בקרן לפי הסדר, והסכום אחרי כל שינוי.</div><div style="max-height:62vh;overflow:auto">';
+  ev.forEach(function(e){var up=e.a>0.5,dn=e.a<-0.5;
+    h+='<div style="display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line,#e5e3f0)">'+
+      '<span style="font-size:13px;color:var(--mut,#666)">'+dm(e.d)+'</span><span style="font-size:15px">'+esc(e.t)+'</span>'+
+      '<span style="text-align:left;white-space:nowrap"><b style="color:'+(up?'var(--grn)':dn?'var(--red)':'inherit')+'">'+(up?'+':dn?'−':'')+(up||dn?money(Math.abs(e.a)):'')+'</b><br><small>'+money(e.run)+'</small></span></div>'});
+  h+='</div><div style="font-size:17px;font-weight:700;margin-top:10px">הקרן היום: '+money(ev.length?ev[ev.length-1].run:0)+'</div><button class="btn sec2 full" style="margin-top:10px" onclick="closeSheet()">סגור</button>';
+  openSheet(h)}
 function planMon(d){var m=d.slice(0,7);return +d.slice(8)>=15?m:addM(m,-1)}
 function planSplit(pid,a,d){var x=planOf(pid),m=planMon(d),out=[],left=a;
   feeLoans(pid).forEach(function(l){if(l.free||left<0.5)return;var r=calcLoan(l).rows.find(function(r){return r.m===m});if(!r)return;var need=Math.max(0,r.me-r.recv-(r.wv||0));if(need<0.5)return;var put=Math.min(need,left);out.push({l:l,kind:'fee',amt:Math.round(put*100)/100,m:m});left-=put});
@@ -935,6 +957,7 @@ function personPanel(pid){
       '<div class="acts" style="grid-template-columns:1fr"><button class="btn sec2" onclick="askUndoTemp(\''+x.id+'\')">ביטול ההסדר הזמני, חזרה למה שהיה</button></div></div>';
   });
   h+=planCard(pid);
+  if(D.loans.some(function(l){return l.personId===pid}))h+='<button class="btn sec2 full" style="margin:0 0 10px" onclick="openFundHist(\''+pid+'\')">📜 איך הקרן הגיעה ל־'+money(t.principal)+'</button>';
   h+='<div class="sec">ההלוואות</div>';
   if(!ls.length)h+='<div class="card empty">אין הלוואות פעילות.</div>';
   ls.forEach(function(l,i){
