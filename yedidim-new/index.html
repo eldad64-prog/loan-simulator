@@ -820,13 +820,14 @@ function renderHome(){
   if(!LD.loaded&&cloud.user&&!renderHome.busy){renderHome.busy=true;leadsLoad().then(function(){renderHome.busy=false;if(route.v==='home')renderHome()})}
   h+=agReqHtml();if(cloud.user&&!DRY&&Date.now()-AGREQ.at>30000){AGREQ.at=Date.now();agReqLoad()}
   /* one raised button per agent (replaces the repayment table and the per-person cards) */
-  var today=new Date().getDate();
+  var td0=new Date();td0.setHours(0,0,0,0);
   var all=D.people.map(function(p){return {p:p,t:personStats(p.id)}}); /* new agents without loans show too */
+  /* late = the real due date of the month's fee has passed (the month's fee is due on payDay of the NEXT month) */
   var ags=all.map(function(x){var p=x.p,t=x.t,days=[],late=t.arrears>0.5,allPaid=true,any=false;
     D.loans.forEach(function(l){if(l.personId!==p.id||l.closed||l.free)return;var c=calcLoan(l);if(c.per.mode!=='pay'||!l.payDay)return;any=true;
-      var paid=c.cur.recv+(c.cur.wv||0)>=c.cur.me-0.5;if(!paid){allPaid=false;days.push(+l.payDay);if(+l.payDay<today)late=true}});
-    days.sort(function(a,b){return a-b});var nd=days.length?days[0]:null;
-    var st=!t.n?'<span class="tag n">בלי הלוואות</span>':late?'<span class="tag late">באיחור</span>':nd===today?'<span class="tag due">היום</span>':nd!=null?'<span class="tag n">בעוד '+(nd-today)+' ימים</span>':any&&allPaid?'<span class="tag ok">התקבל</span>':t.acc===t.n?'<span class="tag acc">צבירה</span>':'';
+      var paid=c.cur.recv+(c.cur.wv||0)>=c.cur.me-0.5;if(!paid){allPaid=false;var dd=c.cur.due?Math.round((new Date(c.cur.due+'T00:00:00')-td0)/864e5):0;days.push({d:dd,day:+l.payDay});if(dd<0)late=true}});
+    days.sort(function(a,b){return a.d-b.d});var nx=days.length?days[0]:null,nd=nx?nx.day:null;
+    var st=!t.n?'<span class="tag n">בלי הלוואות</span>':late?'<span class="tag late">באיחור</span>':nx&&nx.d===0?'<span class="tag due">היום</span>':nx?'<span class="tag n">בעוד '+nx.d+' ימים</span>':any&&allPaid?'<span class="tag ok">התקבל</span>':t.acc===t.n?'<span class="tag acc">צבירה</span>':'';
     return {p:p,t:t,nd:nd,late:late,st:st}});
   ags.sort(function(a,b){return (b.late-a.late)||((a.nd==null?99:a.nd)-(b.nd==null?99:b.nd))||(b.t.principal-a.t.principal)});
   /* Eldad's own order (set with "שינוי סדר") wins; agents added later go to the end */
@@ -2335,7 +2336,8 @@ function renderBook(pid){  var p=person(pid);
   if(bk&&bk.B)agSnapSync(pid);
   if(bk&&bk.B&&!EVSHOWN[pid]&&$('sheet').hidden)setTimeout(function(){if(route.v==='p'&&BK.pid===pid&&!BK.door)agPopup(pid)},300);
 }/* agent buttons on the home page: a short line from the agent's own book, when it is loaded */
-function agLine(p){var bk=p.ag&&AGB[p.ag];if(!bk||!bk.B)return '';var n=AGE.nums(bk.B);return n.b.active+' לווים'+(n.b.arrears>0.5?' · פיגור '+money(n.b.arrears):'')}
+/* p.bookArr===false: the borrowers' arrears in the agent's book are not shown (Ross: only Eldad's monthly due counts) */
+function agLine(p){var bk=p.ag&&AGB[p.ag];if(!bk||!bk.B)return '';var n=AGE.nums(bk.B);return n.b.active+' לווים'+(p.bookArr!==false&&n.b.arrears>0.5?' · פיגור '+money(n.b.arrears):'')}
 
 /* ================= business check: income vs expenses =================
    For an agent or a borrower who is struggling, or a business owner who asks for a loan.
