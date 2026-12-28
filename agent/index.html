@@ -334,14 +334,23 @@ function mDues(l,until){
   }
   return out;
 }
+/* 28.12 (Eldad): the calendar follows the debt. Each day keeps its own ticks; a past day with no payment is red.
+   Money not tied to a day (a catch-up) and anything paid over a past day's amount then covers the red/part past days, oldest first,
+   so a late catch-up turns them green/blue. Ticks for today or later never cover old days (17.12). Red days x amount = the arrears. */
+function dayCal(days,inst,ps,TODAY){var pool=[],qi=0;
+  var out=days.map(function(d){var x=false,m=null,a=0;ps.forEach(function(p){if(p.for!==d||p.k==='p')return;if(p.m==='x')x=true;else{m=p.m;a+=+p.amount||0}});
+    if(d<TODAY&&inst>0.5&&a>inst+0.005){pool.push({a:a-inst,m:m,s:d});a=inst}return {d:d,x:x,m:m,a:a}});
+  ps.forEach(function(p){if(!p.for&&p.m!=='x'&&p.k!=='p'&&+p.amount>0)pool.push({a:+p.amount,m:p.m,s:p.date||''})});
+  pool.sort(function(u,v){return u.s<v.s?-1:u.s>v.s?1:0});
+  out.forEach(function(y){if(y.d>=TODAY||!(inst>0.5))return;var need=inst-y.a;while(need>0.005&&qi<pool.length){var q=pool[qi],put=Math.min(need,q.a);q.a-=put;need-=put;y.a+=put;if(!y.m)y.m=q.m;if(q.a<0.005)qi++}});
+  return out.map(function(y){var a=Math.round(y.a*100)/100,d=y.d;return {d:d,a:a,st:a>0.5?(a+0.5<inst?'part':y.m):y.x?'x':d<TODAY?'miss':d===TODAY?'now':'fut'}})}
 // full status of one loan as of TODAY
 function stat(B,l){
   var ps=paysOf(B,l),paid=paidSum(ps),r={l:l,paid:paid,ps:ps};
   if(l.type==='d'){
     var days=dDays(l),inst=dInst(l),total=inst*ND(l),past=0,miss=0;
     r.inst=inst;r.total=total;r.days=days;r.last=days[days.length-1];
-    r.dayStat=days.map(function(d){var m=null,a=0;ps.forEach(function(p){if(p.for===d){if(p.m==='x'){if(!m)m='x'}else{m=p.m;a+=+p.amount||0}}});
-      var st=m&&m!=='x'?(a+0.5<inst?'part':m):m==='x'?'x':d<TODAY?'miss':d===TODAY?'now':'fut';return {d:d,st:st,a:a}});
+    r.dayStat=dayCal(days,inst,ps,TODAY);
     days.forEach(function(d,i){if(d<TODAY){past+=inst;var s=r.dayStat[i].st;if(s!=='c'&&s!=='t')miss++}});
     var ahead=0;ps.forEach(function(p){if(p.m!=='x'&&p.k!=='p'&&p.for&&p.for>=TODAY)ahead+=+p.amount||0}); /* 17.12: a tick for today or later does not cover an old debt */
     r.arrears=Math.max(0,past-(paid-ahead));r.miss=miss;r.remaining=Math.max(0,total-paid);
