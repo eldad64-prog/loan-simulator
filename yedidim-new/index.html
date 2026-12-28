@@ -2266,7 +2266,9 @@ function hubLang(){var w=agWin();if(w&&w.setLang&&w.VIEW){w.setLang();return}agL
 /* business check for one borrower, opened from the borrower's card inside the book */
 function agDx(ag,lid){var p=D.people.find(function(x){return x.ag===ag});if(!p)return;BK.pid=p.id;dxBorrower(lid)}
 function kbPanel(open){hubDoor(open?'eldad':null)}
-function hubDoor(d){BK.door=d||null;if(!d){var w=agWin();try{if(w&&w.closeSheet)w.closeSheet()}catch(e){}}render();window.scrollTo(0,0)}
+/* 28.12 (Eldad, every book): the top "→ agent" button on a borrower's card goes back to the list it came from, not to the agent's page */
+function hubDoor(d){if(!d&&BK.door){var w0=agWin();try{if(w0&&w0.route&&w0.route.v==='card'&&w0.go){var pv=w0.CARD_PREV;w0.go(pv&&pv.v&&pv.v!=='card'?pv.v:'list',pv&&pv.id);window.scrollTo(0,0);return}}catch(e){}}
+  BK.door=d||null;if(!d){var w=agWin();try{if(w&&w.closeSheet)w.closeSheet()}catch(e){}}render();window.scrollTo(0,0)}
 /* money kept by the agent for a new borrower (same rule as in the book) */
 function agReserved(B){var s=0;(B.loans||[]).forEach(function(l){if(l.closed&&l.end==='res')s+=+l.principal||0;if(l.src==='res')s-=+l.srcAmt||+l.principal||0});return Math.max(0,s)}
 /* where Eldad's money is now: with borrowers / kept for a new borrower / not used */
